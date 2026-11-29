@@ -1,12 +1,24 @@
 # 3D-Präsentation „Die Reise eines Griffs“
 
-> **TL;DR:** Kurzanleitung zur interaktiven Abschlusspräsentation (Three.js, offline): starten,
-> Tasten, Sprechermodus, Lite-Modus, Assets neu bauen. Wie man ein PDF erzeugt, steht in
+> **TL;DR:** Kurzanleitung zur interaktiven Abschlusspräsentation (Three.js, offline): Aufbau,
+> starten, Tasten, Übersicht und Backup-Folien, Sprechermodus, Lite-Modus, Assets neu bauen. Wie man ein PDF erzeugt, steht in
 > [export.md](export.md); woher jede Zahl auf den Folien stammt, in [zahlen.md](zahlen.md).
 
-16 Stationen (23 Schritte, Zeitplan 18 min) in einer durchgehenden 3D-Szene: der Unitree G1 mit
-DEX3-Händen am Tisch, der sich ab Station 6 in einen Real- (Bernstein) und einen Sim-Zwilling
+20 Stationen (29 Schritte, Zeitplan ~21 min) in einer durchgehenden 3D-Szene: der Unitree G1 mit
+DEX3-Händen am Tisch, der sich ab Station 7 in einen Real- (Bernstein) und einen Sim-Zwilling
 (Cyan) teilt. Folientext steht als HTML-Ebene über der Szene, Details in den Sprechernotizen.
+Dahinter liegen 6 Backup-Folien für die Fragerunde (B1–B6, siehe unten).
+
+| Teil | Stationen |
+|---|---|
+| Aufgabe und Weg | 1 Titel · 2 Aufgabe und Ziele · 3 Bausteine · 4 Pipeline · 5 Open/Closed Loop · 6 Training |
+| Simulation und Diagnose | 7 Spaltung · 8 Null Griffe · 9 Blocker Würfellage · 10 Blocker Domain-Gap |
+| Gegenmaßnahme | 11 Co-Training · 12 Erste Griffe · 13 Stufen · 14 Cosmos |
+| Einordnung | 15 Grenzen · 16 Verlauf · 17 Fehler ohne Fehlermeldung · 18 Lessons Learned · 19 Fazit · 20 Quellen |
+| Backup | B1 Regelkreis · B2 Bewertungsstufen · B3 Vorregistriertes Gate · B4 Modelle · B5 Rechenumgebungen · B6 Arbeitsteilung |
+
+Bei Zeitnot lassen sich 14 (Cosmos), 16 (Verlauf) und 17 (Fehler) überspringen (Zahl + Enter),
+zusammen knapp 3 min.
 
 ## Starten
 
@@ -28,19 +40,20 @@ Getestet mit Chromium 1.63 (Playwright) bei 1920×1080 und 1280×720. Auf einer 
 | → · Leertaste · Bild ↓ · Klick | nächster Schritt |
 | ← · Bild ↑ · Rechtsklick | vorheriger Schritt |
 | Zahl + Enter | zu Station springen (z. B. `1` `2` Enter) |
-| Pos1 / Ende | erste / letzte Station |
+| Pos1 / Ende | erste Station / Ende des Hauptteils (Ende zweimal: letzte Backup-Folie) |
+| O | Übersicht aller Stationen und Backup-Folien als Kacheln, Klick springt |
 | B (oder Punkt) | schwarzer Bildschirm |
 | F | Vollbild |
 | P | Sprecheransicht im zweiten Fenster |
 | H | Tastenhilfe |
 
-Der Vorher/Nachher-Regler in Station 6 lässt sich mit der Maus ziehen, ohne weiterzuschalten.
+Der Vorher/Nachher-Regler in Station 7 lässt sich mit der Maus ziehen, ohne weiterzuschalten.
 
 ## URL-Schalter
 
 | Schalter | Wirkung |
 |---|---|
-| `#12`, `#12.1` | Station 12, Schritt 2 (die URL folgt beim Blättern) |
+| `#12`, `#12.1` | Station 12, Schritt 2 (die URL folgt beim Blättern); Backup-Folien `#21`–`#26` |
 | `?lite=1` | statt 3D die vorgerenderten Standbilder aus `assets/lite/` (für schwache Rechner) |
 | `?fps=1` | Bildrate oben rechts |
 | `?still=1` | ohne Kamerafahrten (wie `prefers-reduced-motion`) |
@@ -48,6 +61,12 @@ Der Vorher/Nachher-Regler in Station 6 lässt sich mit der Maus ziehen, ohne wei
 
 Ist im Betriebssystem „Bewegung reduzieren“ aktiv, ersetzt die Präsentation Kamerafahrten durch
 kurze Überblendungen.
+
+## Backup-Folien
+
+Stationen mit `backup: true` in `js/stations.js` stehen hinter den Quellen. Sie tragen die
+Seitenzahl „Backup B1“ …, zählen nicht im Fortschrittsbalken und nicht im Zeitplan der
+Sprecheransicht. Erreichbar über die Übersicht (Taste O), Ende-Taste zweimal oder `#21`–`#26`.
 
 ## Sprecheransicht
 
@@ -61,11 +80,11 @@ Weiterschalten, „Uhr neu“ setzt sie zurück. Pop-up-Blocker für die Datei g
 | Pfad | Inhalt |
 |---|---|
 | `index.html`, `css/style.css` | Bühne 1920×1080 (skaliert), Overlay, Sprecheransicht |
-| `js/stations.js` | **Inhalt:** Folientext, Notizen, Zeiten, Kameras, 3D-Zustand je Schritt; Titeldaten in `META` (Datum dort eintragen) |
+| `js/stations.js` | **Inhalt:** Folientext, Notizen, Zeiten, Kameras, 3D-Zustand je Schritt, Backup-Folien; Titeldaten in `META` (Datum dort eintragen) |
 | `js/world.js` | 3D-Szene: Zwillinge, Pipeline-Pfad, Monitore, Balken, Säulen, Animationen |
 | `js/robot.js` | G1-Gelenkbaum, Handschluss, CCD-IK für die Arme |
-| `js/charts.js` | SVG-Diagramme aus den eingebetteten CSVs |
-| `js/app.js`, `js/speaker.js` | Navigation, Tasten, Lite, Export-Hooks; Sprecherfenster |
+| `js/charts.js` | SVG-Diagramme aus den eingebetteten CSVs, Schema Open/Closed Loop |
+| `js/app.js`, `js/speaker.js` | Navigation, Tasten, Übersicht, Backup-Zählung, Lite, Export-Hooks; Sprecherfenster |
 | `assets/robot.js`, `images.js`, `data.js` | eingebettetes Robotermodell, Bilder, Messdaten (generiert) |
 | `assets/lite/` | Standbilder je Schritt (generiert, für `?lite=1` und die Sprechervorschau) |
 | `vendor/` | three.js r159 (MIT), Schrift Inter (SIL OFL 1.1) mit Lizenzen |
