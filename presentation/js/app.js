@@ -1,5 +1,5 @@
-// TL;DR: Steuerung der Präsentation: Schritte, Tasten (Pfeile, Leertaste, B, F, P, H), URL-Hash
-// (#12, #12.1), Overlay, Lite-Modus (?lite=1), reduzierte Bewegung, Sprecherfenster, Export-Hooks.
+// TL;DR: Steuerung der Präsentation: Schritte, Tasten (Pfeile, Leertaste, B, F, O, P, H), URL-Hash
+// (#12, #12.1), Overlay, Übersicht, Backup-Folien, Lite-Modus (?lite=1), Sprecherfenster, Export-Hooks.
 (function () {
   'use strict';
   const params = new URLSearchParams(location.search);
@@ -15,6 +15,10 @@
   stations.forEach((s, si) => {
     for (let k = 0; k < s.steps; k++) flat.push({ si, k });
   });
+  // Hauptteil und Backup: Backup-Folien zählen nicht in Seitenzahl, Fortschritt und Zeitplan
+  const mainCount = stations.filter((s) => !s.backup).length;
+  const mainSteps = flat.filter((f) => !stations[f.si].backup).length;
+  const label = (si) => (stations[si].backup ? 'B' + (si - mainCount + 1) : String(si + 1).padStart(2, '0'));
 
   const $ = (id) => document.getElementById(id);
   const stage = $('stage'), slide = $('slide'), source = $('source'), pageno = $('pageno');
@@ -68,7 +72,7 @@
     // Overlay
     const render = () => {
       slide.className = 'slide layout-' + (st.layout || 'default') + ' st-' + st.id;
-      slide.innerHTML = `<div class="kicker"><span class="num">${String(si + 1).padStart(2, '0')}</span>${st.kicker}</div>` + st.html(k);
+      slide.innerHTML = `<div class="kicker"><span class="num">${label(si)}</span>${st.kicker}</div>` + st.html(k);
       source.textContent = st.source ? 'Quelle: ' + st.source : '';
       bindInteractive();
       if (stationChanged) {
@@ -81,8 +85,9 @@
       slide.classList.add('leave');
       setTimeout(render, REDUCED ? 120 : 220);
     } else render();
-    pageno.textContent = `${si + 1} / ${stations.length}`;
-    bar.style.width = ((i + 1) / flat.length) * 100 + '%';
+    pageno.textContent = st.backup ? `Backup ${label(si)}` : `${si + 1} / ${mainCount}`;
+    bar.style.width = Math.min(1, (i + 1) / mainSteps) * 100 + '%';
+    markOverview();
 
     // 3D
     const state = st.state(k);
@@ -174,7 +179,11 @@
         go(0);
         break;
       case 'End':
-        go(flat.length - 1);
+        // erst ans Ende des Hauptteils, ein zweites Mal ans Ende des Backups
+        go(cur === mainSteps - 1 ? flat.length - 1 : mainSteps - 1);
+        break;
+      case 'o': case 'O': case 'g': case 'G':
+        toggleOverview();
         break;
       case 'b': case 'B': case '.':
         toggleBlack();
@@ -191,6 +200,7 @@
         break;
       case 'Escape':
         $('help').classList.remove('on');
+        toggleOverview(false);
         break;
     }
   });
@@ -211,6 +221,48 @@
     black = !black;
     $('black').classList.toggle('on', black);
     notifySpeaker();
+  }
+
+  // ---------- Übersicht (Taste O): alle Stationen als Kacheln, Klick springt ----------
+  const ov = $('overview');
+  const titleOf = (si) => {
+    const d = document.createElement('div');
+    d.innerHTML = stations[si].html(0);
+    const h = d.querySelector('h1, h2');
+    return h ? h.textContent.trim() : stations[si].kicker;
+  };
+  function buildOverview() {
+    if (ov.dataset.built) return;
+    ov.dataset.built = '1';
+    const tile = (si) => {
+      const i = flat.findIndex((f) => f.si === si);
+      const n = String(si + 1).padStart(2, '0');
+      return `<button class="ov-tile${stations[si].backup ? ' bk' : ''}" data-i="${i}" data-si="${si}">
+        <img src="assets/lite/s${n}-0.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+        <span class="ov-n">${label(si)}</span><span class="ov-k">${stations[si].kicker}</span>
+        <span class="ov-t">${titleOf(si)}</span></button>`;
+    };
+    const idx = stations.map((s, si) => si);
+    ov.innerHTML = `<div class="ov-head">Übersicht <span>Klick springt · O oder Esc schließt</span></div>
+      <div class="ov-grid">${idx.filter((si) => !stations[si].backup).map(tile).join('')}</div>
+      <div class="ov-head sub">Backup für die Fragerunde</div>
+      <div class="ov-grid">${idx.filter((si) => stations[si].backup).map(tile).join('')}</div>`;
+    ov.querySelectorAll('.ov-tile').forEach((b) =>
+      b.addEventListener('click', () => {
+        toggleOverview(false);
+        go(+b.dataset.i);
+      })
+    );
+  }
+  function markOverview() {
+    if (!ov.dataset.built || cur < 0) return;
+    ov.querySelectorAll('.ov-tile').forEach((b) => b.classList.toggle('cur', +b.dataset.si === flat[cur].si));
+  }
+  function toggleOverview(on) {
+    buildOverview();
+    const show = on === undefined ? !ov.classList.contains('on') : on;
+    ov.classList.toggle('on', show);
+    markOverview();
   }
 
   // ---------- Sprecherfenster ----------
@@ -242,6 +294,7 @@
   window.__pres = {
     count: flat.length,
     flat,
+    label,
     go: (i) => go(i, { force: true }),
     settled: () => !worldOk || PresWorld.isSettled(),
     ready: false,
