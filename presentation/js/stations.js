@@ -208,7 +208,7 @@ Also Detektivarbeit: Wir haben zwei Ursachen gefunden und gemessen.`,
       steps: 2,
       html: (k) => `
         <h2>Die Würfel liegen 3 cm daneben</h2>
-        <p class="lede">In der Sim liegen die Würfel je Seite ~3 cm zu weit innen. Korrigiert hebt die abgespielte Demo 6/20 = 30 % statt 0/24.</p>
+        <p class="lede">In der Sim liegen die Würfel je Seite ~3 cm zu weit innen. Korrigiert hebt die abgespielte Demo 6/20 = 30 % statt 1/16.</p>
         ${k >= 1 ? `<figure class="panel bottomleft heat">${PresCharts.heatmap()}
           <figcaption>Demo-Wiedergabe („Orakel“), angehoben (lifted_clear) von 8 Episoden je Versatz · Lauf 62</figcaption></figure>` : ''}`,
       state: () => ({
@@ -359,29 +359,29 @@ Nächste Schritte in dieser Reihenfolge: erstens der Robotertest, er entscheidet
       steps: 1,
       layout: 'timeline',
       html: () => `
-        <h2>Sieben Monate – zwei davon ohne passende Hardware</h2>
+        <h2>Erst die Rechenleistung, dann der Fortschritt</h2>
         <div class="panel tl">
           <div class="tl-months">${['April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober'].map((m) => `<span>${m}</span>`).join('')}</div>
           <div class="tl-lane"><i>Rechnen</i>
             <b class="rent" style="--a:0;--b:4">Mietkarten · vast.ai, trooper.ai · ~100 € privat</b>
-            <b class="kis" style="--a:2;--b:7">KISSKI · 4× A100 · Training</b>
+            <b class="kis" style="--a:1;--b:7">KISSKI · 4× A100 · Training</b>
             <b class="ikr" style="--a:3;--b:7">IKR-Server · 2× RTX PRO 6000 · Simulation</b>
           </div>
           <div class="tl-events">
-            <p style="--m:0">Start, drei Stränge parallel</p>
-            <p style="--m:1">Warten auf Zugänge</p>
-            <p style="--m:2">Läufe 1–2 · erste Sim-Eval 0/20</p>
+            <p style="--m:0">Start, drei Stränge · eigene Windows-Rechner reichen nicht</p>
+            <p style="--m:1">KISSKI frei · Container-Pipeline · Lauf 1</p>
+            <p style="--m:2">Lauf 2 · erste Sim-Eval 0/20</p>
             <p style="--m:3">RoboCasa-Check der Inferenz</p>
-            <p style="--m:4">Isaac Sim 6.0 · Lauf 3 · Geometrie korrigiert</p>
-            <p style="--m:5">N1.7-Pfad · Cosmos-Pipeline</p>
+            <p style="--m:4">Isaac Sim 6.0 · Lauf 3 · N1.7-Pfad · Geometrie korrigiert</p>
+            <p style="--m:5">Image je GR00T-Generation · Cosmos-Pipeline</p>
             <p class="hot" style="--m:6">Lauf 4 · beide Blocker gemessen · Co-Training</p>
           </div>
         </div>`,
       state: () => ({ sep: S2, cam: cam([0.0, 1.25, 4.4], [0, 0.42, 0.3], 38, 0) }),
-      source: 'Kap. 2 (Rechenumgebungen), Kap. 8 (Verlauf, Ressourcen) · docs/historie.md',
-      notes: `(0:55) Kurzer Blick zurück: Das Projekt lief von April bis Oktober.
-Die ersten zwei Monate brachten wenig sichtbaren Fortschritt. Unsere eigenen Rechner haben 8 bzw. 12 GB Grafikspeicher, GR00T braucht schon bei kleinster Batchgröße 24 GB. Also liefen alle größeren Versuche auf gemieteten Karten – rund 100 Euro aus eigener Tasche.
-Ab Juni trug KISSKI das Training, 44 000 Schritte in 8 bis 12 Stunden. Rendern kann der Cluster aber nicht, A100 und H100 haben keine RT-Kerne. Die Simulation lief ab Juli auf dem IKR-Server; dessen Blackwell-Karten haben im August den Umstieg auf Isaac Sim 6.0 erzwungen.
+      source: 'Kap. 2 (Rechenumgebungen), Kap. 8 (Verlauf, Ressourcen, Projektkarte) · docs/historie.md',
+      notes: `(0:55) Kurzer Blick zurück: Das Projekt lief von April bis November, die Messungen bis Oktober.
+Die ersten zwei Monate brachten wenig sichtbaren Fortschritt. Unsere eigenen Rechner unter Windows haben 8 bzw. 12 GB Grafikspeicher, GR00T braucht schon bei kleinster Batchgröße 24 GB, und die Simulation lief dort nicht. Ab Mai lief deshalb alles unter Linux in Containern, größere Versuche auf gemieteten Karten – rund 100 Euro aus eigener Tasche.
+Ab Mai trug KISSKI das Training, 44 000 Schritte in 8 bis 12 Stunden. Rendern kann der Cluster aber nicht, A100 und H100 haben keine RT-Kerne. Die Simulation lief ab Juli auf dem IKR-Server; dessen Blackwell-Karten haben im August den Umstieg auf Isaac Sim 6.0 erzwungen.
 Der eigentliche Durchbruch in der Diagnose kam im Oktober: beide Blocker gemessen, dann Co-Training.`,
     },
     {
@@ -573,7 +573,7 @@ Offen bleibt die Aufgabe selbst: kein Turm, und ob das Modell am echten Roboter 
         <table class="btable">
           <tr><th>Eigene Rechner</th><td>RTX 4070 Laptop (8 GB), RTX 5070 (12 GB) · Entwicklung, erste Container-Tests · für GR00T (≥ 24 GB) nicht ausreichend</td></tr>
           <tr><th>Mietkarten</th><td>vast.ai, trooper.ai · erste Trainings- und Sim-Versuche · ~100 € privat bezahlt</td></tr>
-          <tr><th>KISSKI (GWDG)</th><td>4 × A100 80 GB, H100 94 GB · SLURM, Apptainer, max. 48 h je Job · Training, Open Loop · ab Juni, Zugang bis Dezember 2026</td></tr>
+          <tr><th>KISSKI (GWDG)</th><td>4 × A100 80 GB, H100 94 GB · SLURM, Apptainer, max. 48 h je Job · Training, Open Loop · ab Mai, Zugang bis Dezember 2026</td></tr>
           <tr><th>IKR-Server</th><td>2 × RTX PRO 6000 (Blackwell) · Simulation, Gate, Rendering · ab Juli, geteilt, häufig VRAM voll</td></tr>
         </table>
         <p class="bnote">Isaac Sim braucht RT-Kerne: A100 und H100 haben keine, die Simulation läuft daher nie auf KISSKI · Blackwell erzwang Isaac Sim 6.0</p>`,

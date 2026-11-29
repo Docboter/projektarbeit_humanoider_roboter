@@ -29,7 +29,7 @@ Die Diagramme lesen ihre Werte direkt aus den CSVs unter `latex/figures/daten/`
 | 8 | N1.7: 7/20 erreicht, 0/20 angehoben | CL, Zeile 81 | 81 |
 | 8 | RoboCasa 47,7 % gegen veröffentlichte 47,8 % | [basismodell-referenz-eval.md](../docs/ergebnisse/basismodell-referenz-eval.md); Ausarbeitung Kap. 5.2 | — |
 | 9 | ~3 cm je Seite zu weit innen | Chronik [Lauf 62](../docs/ergebnisse/diagnose-chronik.md#lauf-62-versatz-sweep--die-würfel-liegen-3-cm-zu-weit-innen) | 62 |
-| 9 | 0/24 ohne Seitenkorrektur (dy = 0: drei Zeilen à 0/8) | [`orakel_versatz_lauf62.csv`](../latex/figures/daten/orakel_versatz_lauf62.csv) | 62 |
+| 9 | 1/16 ohne Korrektur (Würfellage aus dem Bild, Lauf 57; so auch Zusammenfassung der Ausarbeitung); im Sweep dy = 0 zusätzlich 0/24 | [`orakel_versatz_lauf62.csv`](../latex/figures/daten/orakel_versatz_lauf62.csv) | 57, 62 |
 | 9 | 6/20 = 30 % (KI 12–54 %) mit Korrektur | Chronik [Lauf 69](../docs/ergebnisse/diagnose-chronik.md#lauf-69-orakel-auf-dem-korrigierten-layout) | 69 |
 | 9 | Heatmap k/8 je Versatz | `orakel_versatz_lauf62.csv` | 62 |
 | 10 | ×13 (N1.6 vision-v2 @30 000), ×36 (N1.7 @44 000) | Chronik [Läufe 63–68](../docs/ergebnisse/diagnose-chronik.md#läufe-6368-ursache-des-versatzes-bild-ablation-sim-bilder-im-open-loop); Ergebnisse (Zeile „Blocker 2“) | 65, 66 |
@@ -49,8 +49,8 @@ Die Diagramme lesen ihre Werte direkt aus den CSVs unter `latex/figures/daten/`
 | 14 | Pipeline lief einmal komplett, Training steht aus | next-steps §0 (Cosmos); Ausarbeitung Kap. 6 | — |
 | 15 | gestapelt 0 · 20–60 Episoden | CL (`stacked` überall 0); Ausarbeitung Kap. 7 | alle |
 | 15 | Nächste Schritte | [next-steps.md §2](../next-steps.md), Punkte 3, 4, 5, 7 | — |
-| 16 | April bis Oktober, Monatsschritte | Ausarbeitung Kap. 8.1 (Tabelle Projektverlauf) | — |
-| 16 | Mietkarten bis Juli, ~100 € privat; KISSKI ab Juni (4× A100); IKR ab Juli (2× RTX PRO 6000) | Ausarbeitung Kap. 2.3 (Rechenumgebungen), Kap. 8.3 | — |
+| 16 | April bis Oktober, Monatsschritte (Projekt bis November) | Ausarbeitung Kap. 8.1 (Tabelle Projektverlauf) | — |
+| 16 | Mietkarten bis Juli, ~100 € privat; KISSKI ab Mai (4× A100); IKR ab Juli (2× RTX PRO 6000); N1.7-Pfad August (19.08.) | Ausarbeitung Kap. 2.3 (Rechenumgebungen), Kap. 8.3 | — |
 | 17 | Kameras 95–137° falsch ausgerichtet; Becken 0,85 statt 0,764 m; Korrektur 24.08. | Ausarbeitung Kap. 8.2 | 34 |
 | 17 | Würfel 3 cm zu weit innen | Chronik Lauf 62 | 62 |
 | 18 | SigLIP-Abstand 0,22 (echt–echt 0,27) | Ausarbeitung Kap. 8.5; Chronik Lauf 22 | 22, 65, 66 |
