@@ -144,5 +144,85 @@
     return s + '</svg>';
   }
 
-  window.PresCharts = { csv, valMse, heatmap, gate };
+  // Station 'messen': Open Loop gegen Closed Loop als Schema (k = 0: Open Loop, k = 1: beide)
+  function loops(k) {
+    const W = 900, H = 560;
+    const box = (x, y, w, h, title, sub, col) =>
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#0d131b" stroke="${col}" stroke-width="2.5"/>` +
+      text(x + w / 2, y + h / 2 - (sub ? 4 : -8), title, { anchor: 'middle', size: 24, weight: 600 }) +
+      (sub ? text(x + w / 2, y + h / 2 + 26, sub, { anchor: 'middle', size: 18, fill: DIM }) : '');
+    const arrow = (x1, y1, x2, y2, col, lab, ly) => {
+      const a = Math.atan2(y2 - y1, x2 - x1), L = 14;
+      const p1 = [x2 - L * Math.cos(a - 0.45), y2 - L * Math.sin(a - 0.45)];
+      const p2 = [x2 - L * Math.cos(a + 0.45), y2 - L * Math.sin(a + 0.45)];
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3"/>` +
+        `<polygon points="${x2},${y2} ${p1.join(',')} ${p2.join(',')}" fill="${col}"/>` +
+        (lab ? text((x1 + x2) / 2, ly !== undefined ? ly : (y1 + y2) / 2 - 12, lab, { anchor: 'middle', size: 18, fill: DIM }) : '');
+    };
+    const oA = k >= 1 ? 0.45 : 1, oB = k >= 1 ? 1 : 0.18;
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Open Loop und Closed Loop">`;
+    // Open Loop
+    s += `<g opacity="${oA}">`;
+    s += text(0, 26, 'OPEN LOOP', { size: 20, weight: 700, fill: AMBER });
+    s += text(130, 26, 'auf aufgezeichneten Episoden', { size: 20, fill: DIM });
+    s += box(0, 52, 220, 96, 'Aufnahme', 'echte Bilder + Zustand', AMBER);
+    s += box(330, 52, 190, 96, 'Policy', 'GR00T', INK);
+    s += box(630, 52, 270, 96, 'Vorhersage', '16 × 28 Gelenkziele', INK);
+    s += box(630, 176, 270, 74, 'Demo-Aktion', '', AMBER);
+    s += arrow(220, 100, 328, 100, DIM);
+    s += arrow(520, 100, 628, 100, DIM);
+    s += `<path d="M110 148 V213 H626" fill="none" stroke="${AMBER}" stroke-width="2.5" stroke-dasharray="7 6"/>`;
+    s += `<polygon points="628,213 614,206 614,220" fill="${AMBER}"/>`;
+    s += text(765, 166, '↕ MSE', { anchor: 'middle', size: 20, weight: 600, fill: AMBER2 });
+    s += text(0, 282, 'Nächster Schritt: wieder die Aufnahme – Fehler summieren sich nicht.', { size: 20, fill: INK });
+    s += '</g>';
+    // Closed Loop
+    s += `<g opacity="${oB}">`;
+    s += `<line x1="0" x2="${W}" y1="318" y2="318" stroke="${GRID}"/>`;
+    s += text(0, 360, 'CLOSED LOOP', { size: 20, weight: 700, fill: CYAN });
+    s += text(150, 360, 'in der Simulation', { size: 20, fill: DIM });
+    s += box(0, 400, 250, 104, 'Simulation', 'Isaac Lab · 30 Hz', CYAN);
+    s += box(560, 400, 340, 104, 'Policy-Server', 'GR00T · ZMQ :5555', INK);
+    s += arrow(250, 428, 556, 428, CYAN, '4 Bilder + 28 Gelenkwinkel', 416);
+    s += arrow(560, 478, 254, 478, CYAN, '16 × 28 Ziele, 8 ausgeführt', 504);
+    s += text(0, 548, 'Das nächste Bild hängt von der eigenen Aktion ab – Fehler schaukeln sich auf.', { size: 20, fill: INK });
+    s += '</g>';
+    return s + '</svg>';
+  }
+
+  // Backup 'b-gate': Fingerspanne im Closed Loop (Lauf 96), Median und Spannweite je Modell
+  function spanne() {
+    const rows = csv('closed_loop.csv').filter((r) => r.chronik_lauf === '96');
+    const name = (m) =>
+      m.indexOf('C N1.6') === 0 ? ['Modell C (Co-Training)', CYAN]
+        : m.indexOf('vision-v2') === 0 ? ['N1.6 vision-v2 (gleiches Rezept)', '#9aa7b4']
+          : m.indexOf('vision-v1') === 0 ? ['N1.6 vision-v1 @35 000 (alt)', '#9aa7b4']
+            : ['N1.6 Lauf 1 (ältestes Modell)', '#9aa7b4'];
+    const W = 980, H = 420, L = 330, R = 40, Tp = 30, B = 70, DEMO = 2.094;
+    const x = (v) => L + (v / 2.2) * (W - L - R);
+    const rowH = (H - Tp - B) / rows.length;
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Fingerspanne Lauf 96">`;
+    for (const v of [0, 0.5, 1, 1.5, 2]) {
+      s += `<line x1="${x(v)}" x2="${x(v)}" y1="${Tp}" y2="${H - B}" stroke="${GRID}"/>`;
+      s += text(x(v), H - B + 30, de(v, 1), { anchor: 'middle', fill: DIM, size: 19 });
+    }
+    s += text((L + W - R) / 2, H - 10, 'max. Fingerspanne je Episode [rad]', { anchor: 'middle', size: 20 });
+    // Demo-Spanne und vorregistrierte Referenz
+    s += `<line x1="${x(DEMO)}" x2="${x(DEMO)}" y1="${Tp - 10}" y2="${H - B}" stroke="${AMBER}" stroke-width="2.5" stroke-dasharray="8 6"/>`;
+    s += text(x(DEMO) - 8, Tp + 4, 'Demo 2,09', { anchor: 'end', fill: AMBER, size: 18, weight: 600 });
+    s += `<line x1="${x(0.577)}" x2="${x(0.577)}" y1="${Tp - 10}" y2="${H - B}" stroke="${DIM}" stroke-width="2" stroke-dasharray="3 5"/>`;
+    s += text(x(0.577) + 8, Tp + 4, 'Lauf 34: 0,58', { fill: DIM, size: 18 });
+    rows.forEach((r, i) => {
+      const [lab, col] = name(r.modell);
+      const yy = Tp + 20 + i * rowH + rowH / 2;
+      const md = +r.spanne_median_rad, lo = +r.spanne_min_rad, hi = +r.spanne_max_rad;
+      s += text(L - 18, yy + 7, lab, { anchor: 'end', size: 20, fill: col === CYAN ? CYAN : INK, weight: col === CYAN ? 600 : 400 });
+      s += `<line x1="${x(lo)}" x2="${x(hi)}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="6" stroke-linecap="round" opacity="0.45"/>`;
+      s += `<circle cx="${x(md)}" cy="${yy}" r="10" fill="${col}"/>`;
+      s += text(x(md), yy - 18, de(md, 2), { anchor: 'middle', size: 18, fill: col, weight: 600 });
+    });
+    return s + '</svg>';
+  }
+
+  window.PresCharts = { csv, valMse, heatmap, gate, loops, spanne };
 })();

@@ -60,7 +60,7 @@ body.capture .slide > * { transition: none !important; }
 .slide .note.off { opacity: 0; }
 
 /* Bausteine */
-.flow { position: absolute; left: 110px; top: 560px; width: 820px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 24px; }
+.flow { position: absolute; left: 110px; top: 560px; width: 1100px; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; font-size: 22px; }
 .chip { border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 20px; color: var(--ink); text-shadow: none; }
 .chip.real { border-color: var(--amber); color: var(--amber2); }
 .chip.strong { border-color: var(--ink); font-weight: 700; }
@@ -176,7 +176,83 @@ body:has(.layout-top) #scrim { background: linear-gradient(180deg, rgba(10,13,18
 .legend.st12 { top: 450px; flex-direction: column; align-items: flex-start; gap: 10px; }
 .legend.st12 .sw { margin-left: 0; margin-right: 10px; vertical-align: -3px; }
 
-/* ---------- Übersicht (Taste O) ---------- */
+/* ---------- Erweiterung 2026-11: neue Stationen, Backup, Übersicht ---------- */
+.fact b { white-space: nowrap; font-size: 40px; }
+.goals-mini { position: absolute; left: 110px; top: 800px; width: 820px; font-size: 22px; color: var(--ink2); line-height: 1.9; text-shadow: none; }
+.goals-mini span { display: block; font-size: 17px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.goals-mini b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--amber); color: var(--amber); font-size: 16px; margin: 0 8px 0 0; }
+.goals-mini em + em { margin-left: 20px; }
+.goals-mini em { font-style: normal; white-space: nowrap; }
+body:has(.st-null) #scrim, body:has(.st-griffe) #scrim, body:has(.st-lessons) #scrim, body:has(.st-fehler) #scrim { background: linear-gradient(90deg, rgba(10,13,18,0.93) 0, rgba(10,13,18,0.78) 36%, rgba(10,13,18,0) 55%); }
+.chip { padding: 9px 17px; }
+.st-null .tag.check { top: 790px; border-style: solid; border-color: var(--line); background: var(--card); }
+.bigstats span small { display: block; font-size: 21px; color: var(--dim); margin-top: 4px; }
+body:has(.st-pipeline) #scrim { background: linear-gradient(90deg, rgba(10,13,18,0.94) 0, rgba(10,13,18,0.82) 34%, rgba(10,13,18,0) 56%); }
+
+/* Open/Closed Loop */
+.panel.loops { top: 190px; }
+
+/* Rückblick: Zeitleiste */
+.layout-timeline h2 { width: 1500px; }
+body:has(.layout-timeline) #scrim { background: linear-gradient(180deg, rgba(10,13,18,0.9) 0, rgba(10,13,18,0.55) 30%, rgba(10,13,18,0.2) 50%, rgba(10,13,18,0.85) 62%); }
+.panel.tl { left: 110px; right: 110px; top: 560px; padding: 22px 30px 26px; --cols: 7; }
+.tl-months, .tl-events, .tl-lane { display: grid; grid-template-columns: 150px repeat(var(--cols), 1fr); column-gap: 8px; }
+.tl-months::before, .tl-events::before { content: ''; }
+.tl-months span { font-size: 21px; font-weight: 600; color: var(--ink2); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.tl-lane { grid-auto-rows: 36px; row-gap: 6px; margin: 14px 0 12px; }
+.tl-lane i { grid-row: 1 / span 3; font-style: normal; font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 600; align-self: center; }
+.tl-lane b { grid-column: calc(var(--a) + 2) / calc(var(--b) + 2); font-size: 18px; font-weight: 600; padding: 7px 14px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-lane b.rent { grid-row: 1; background: rgba(127,139,153,0.22); color: var(--ink2); border: 1px solid #4a5869; }
+.tl-lane b.kis { grid-row: 2; background: rgba(245,165,36,0.16); color: var(--amber2); border: 1px solid rgba(245,165,36,0.55); }
+.tl-lane b.ikr { grid-row: 3; background: rgba(34,211,238,0.14); color: var(--cyan); border: 1px solid rgba(34,211,238,0.55); }
+.tl-events p { grid-column: calc(var(--m) + 2); grid-row: 1; margin: 0; font-size: 18px; line-height: 1.35; color: var(--ink); padding-top: 10px; border-top: 3px solid var(--line); }
+.tl-events p.hot { border-top-color: var(--cyan); color: #fff; font-weight: 600; }
+
+/* Rückblick: Fehler ohne Fehlermeldung */
+.cards4 { position: absolute; left: 110px; top: 330px; width: 820px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; text-shadow: none; }
+.cards4 div { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 12px; padding: 18px 22px; }
+.cards4 div.sim { border-left-color: var(--cyan); }
+.cards4 b { display: block; font-size: 25px; margin-bottom: 8px; }
+.cards4 span { font-size: 20px; line-height: 1.4; color: var(--ink2); }
+
+/* Lessons Learned */
+.lesson-main { position: absolute; left: 110px; top: 330px; width: 820px; background: var(--card); border: 1.5px solid var(--cyan); border-radius: 14px; padding: 22px 28px; text-shadow: none; }
+.lesson-main b { display: block; font-size: 31px; line-height: 1.3; color: #fff; }
+.lesson-main span { display: block; margin-top: 10px; font-size: 21px; color: var(--ink2); line-height: 1.4; }
+.lessons { position: absolute; left: 110px; top: 570px; width: 820px; margin: 0; padding: 0; list-style: none; counter-reset: l 1; }
+.lessons li { counter-increment: l; position: relative; padding: 10px 0 10px 64px; font-size: 22px; line-height: 1.4; color: var(--ink2); }
+.lessons li::before { content: counter(l); position: absolute; left: 0; top: 8px; width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--cyan); color: var(--cyan); display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+.lessons li b { display: block; color: var(--ink); font-size: 26px; }
+
+/* Fazit: Zielerreichung */
+.goals { position: absolute; left: 110px; right: 110px; top: 770px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-shadow: none; }
+.goals div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; position: relative; }
+.goals i { font-style: normal; position: absolute; right: 20px; top: 14px; font-size: 34px; font-weight: 700; }
+.goals .ok i { color: #6ee7a0; } .goals .open i { color: var(--amber); }
+.goals .open { border-color: rgba(245,165,36,0.6); }
+.goals b { display: block; font-size: 25px; margin: 0 40px 10px 0; }
+.goals span { font-size: 20px; line-height: 1.4; color: var(--ink2); }
+
+/* Backup-Folien */
+body:has(.layout-backup) #scrim { background: rgba(10,13,18,0.86); }
+.layout-backup h2 { width: 1600px; }
+.btable { position: absolute; left: 110px; top: 280px; width: 1700px; border-collapse: collapse; font-size: 25px; text-shadow: none; }
+.btable th, .btable td { text-align: left; padding: 15px 22px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.4; }
+.btable th { width: 300px; color: var(--amber2); font-weight: 600; white-space: nowrap; }
+.btable td { color: var(--ink2); }
+.btable td em { font-style: normal; color: var(--cyan); white-space: nowrap; }
+.btable code { font: 600 0.92em Inter, monospace; color: var(--ink); }
+.btable.models th { width: auto; color: var(--dim); font-size: 19px; letter-spacing: 0.08em; text-transform: uppercase; }
+.btable.models td:first-child { color: var(--ink); font-weight: 600; }
+.btable.models tr.hi td { color: var(--cyan); background: rgba(34,211,238,0.07); }
+.bnote { position: absolute; left: 110px; top: 900px; width: 1700px; margin: 0; font-size: 21px; color: var(--dim); line-height: 1.45; }
+.panel.bfig { left: 110px; top: 270px; width: 1040px; }
+.bside { position: absolute; left: 1210px; top: 300px; width: 600px; margin: 0; padding: 0; list-style: none; }
+.bside li { font-size: 23px; color: var(--ink2); line-height: 1.4; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.bside li b { display: block; color: var(--cyan); font-size: 26px; }
+.bside li.dim { color: var(--ink); border: 0; }
+
+/* Übersicht (Taste O) */
 #overview { position: fixed; inset: 0; z-index: 45; background: rgba(6,8,12,0.96); overflow: auto; padding: 28px 40px 40px; display: none; font-family: Inter, system-ui, sans-serif; }
 #overview.on { display: block; }
 .ov-head { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0 0 14px; }

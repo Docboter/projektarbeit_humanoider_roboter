@@ -1,4 +1,4 @@
-// TL;DR: Inhalt der Präsentation: 16 Stationen mit Folientext (≤ ~25 Wörter), Sprechernotizen,
+// TL;DR: Inhalt der Präsentation: 20 Stationen + 6 Backup-Folien mit Folientext (≤ ~25 Wörter), Sprechernotizen,
 // Zeitplan, Quellen und 3D-Zustand je Schritt. Jede Zahl ist in presentation/zahlen.md belegt.
 (function () {
   'use strict';
@@ -49,9 +49,10 @@ Vorweg ehrlich: Am Ende steht kein Turm. Aber wir können zeigen, warum nicht, u
         <p class="lede">Kamerabilder und ein Satz Sprache hinein, Arm- und Handbefehle heraus. Ziel: Der G1 stapelt drei Würfel, ohne programmierte Bewegung.</p>
         <p class="tag">Animation des Ziels, keine Messung</p>
         <div class="flow">
-          <span class="chip real">4 Kamerabilder</span><span class="plus">+</span><span class="chip">Aufgabe in Sprache</span>
-          <span class="arrow">→</span><span class="chip strong">GR00T (VLA)</span><span class="arrow">→</span><span class="chip">Gelenkbefehle</span>
-        </div>`,
+          <span class="chip real">4 Kamerabilder</span><span class="plus">+</span><span class="chip">„stack three block“</span>
+          <span class="arrow">→</span><span class="chip strong">GR00T (VLA)</span><span class="arrow">→</span><span class="chip">28 Gelenkziele</span>
+        </div>
+        <div class="goals-mini"><span>Ziele der Arbeit</span><em><b>1</b>reproduzierbares Fine-Tuning</em> <em><b>2</b>Bewertung ohne Roboter</em> <em><b>3</b>dokumentierte Übergabe</em></div>`,
       state: () => ({
         cam: cam([0.9, 1.55, 2.3], [0, 1.0, 0.35], 38, 0.18),
         anim: { real: 'stack' },
@@ -61,7 +62,8 @@ Vorweg ehrlich: Am Ende steht kein Turm. Aber wir können zeigen, warum nicht, u
       notes: `(1:00) VLA heißt Vision-Language-Action: Das Modell bekommt Kamerabilder und eine Aufgabenbeschreibung und gibt direkt Gelenkbefehle aus.
 GR00T ist von NVIDIA auf vielen Robotern vortrainiert; wir passen es mit wenigen hundert Demonstrationen an Roboter und Aufgabe an.
 Wichtig: Was Sie hier sehen, ist eine Animation des Ziels, keine Messung.
-Ein echter G1 stand uns nicht zur Verfügung. Bewertet wird deshalb auf aufgezeichneten Episoden und in einer Simulation – diese Lücke zwischen Training und Bewertung zieht sich durch das ganze Projekt.`,
+Ein echter G1 stand uns nicht zur Verfügung. Bewertet wird deshalb auf aufgezeichneten Episoden und in einer Simulation – diese Lücke zwischen Training und Bewertung zieht sich durch das ganze Projekt.
+Unten die drei Ziele der Arbeit: reproduzierbares Fine-Tuning, eine Bewertung ohne Roboter, die erklärt, ob und warum das Modell die Aufgabe löst, und eine dokumentierte Übergabe. Am Ende kommen wir auf genau diese drei zurück.`,
     },
     {
       id: 'bausteine',
@@ -89,7 +91,7 @@ N1.6 ist unser Standard; N1.7 läuft als paralleler Pfad mit neuem Sprach-Bild-R
     {
       id: 'pipeline',
       kicker: 'Die Pipeline',
-      time: 90,
+      time: 75,
       steps: 3,
       html: (k) => `
         <h2>Ein Weg vom Datensatz in die Simulation</h2>
@@ -113,6 +115,27 @@ N1.6 ist unser Standard; N1.7 läuft als paralleler Pfad mit neuem Sprach-Bild-R
 Schritt 1: Download des Datensatzes und Konvertierung vom neuen LeRobot-Format v3.0 ins Format v2.1, das GR00T erwartet.
 Schritt 2: Training in einem einzigen Container, konfiguriert nur über Umgebungsvariablen. Dasselbe Image läuft lokal, auf gemieteten GPUs bei vast.ai und auf dem KISSKI-Cluster der GWDG über Apptainer. Checkpoints landen auf Hugging Face.
 Schritt 3: Die Bewertung im geschlossenen Regelkreis in Isaac Lab, auf dem IKR-Server – dafür braucht es GPUs mit RT-Kernen, die der Cluster nicht hat.`,
+    },
+    {
+      id: 'messen',
+      kicker: 'Zwei Arten zu messen',
+      time: 50,
+      steps: 2,
+      panel: 'right',
+      html: (k) => `
+        <h2>Vorhersagen vergleichen – oder ausführen</h2>
+        <p class="lede">Open Loop prüft, ob das Modell den Demonstrationen folgt. Erst der Closed Loop zeigt, ob es die Aufgabe löst.</p>
+        <p class="note ${k >= 1 ? 'on' : 'off'}">Alle 267 ms: 4 Bilder + 28 Gelenkwinkel hin, 16 × 28 Gelenkziele zurück, 8 davon ausgeführt. Antwort nach ~88 ms.</p>
+        <figure class="panel right wide loops">${PresCharts.loops(k)}
+          <figcaption>Begriffe wie in der Ausarbeitung, Kap. 2 · Regelkreis: Kap. 3</figcaption>
+        </figure>`,
+      state: () => ({ cam: cam([-2.2, 1.9, 3.3], [-0.9, 1.0, 0.3], 38, 0.0), show: ['monitors'] }),
+      source: 'Kap. 2 (Begriffe), Kap. 3 (Policy-Server, Latenz) · docs/schnittstellen.md',
+      notes: `(0:50) Bevor wir Zahlen sehen, ein Begriffspaar, an dem der ganze Vortrag hängt.
+Trainiert wird per Behavior Cloning: Das Modell lernt, zu jedem beobachteten Zustand die demonstrierte Aktion vorherzusagen. Der Trainings-Loss misst also Nachahmung, nicht Erfolg.
+Open Loop: Das Modell sieht eine echte, zurückgehaltene Aufnahme und sagt die nächsten 16 Schritte voraus. Wir vergleichen nur – im nächsten Schritt kommt wieder die Aufnahme, Fehler summieren sich nicht.
+[Klick] Closed Loop: Die Simulation schickt Bilder und Gelenkwinkel an den Policy-Server, der antwortet mit 16 mal 28 Gelenkzielen, 8 davon werden ausgeführt, dann wird neu gefragt. Das nächste Bild hängt von der eigenen Aktion ab; kleine Fehler schaukeln sich auf.
+Budget pro Abfrage 267 ms, gemessen 88 ms – an der Latenz scheitert es also nicht.`,
     },
     {
       id: 'training',
@@ -163,14 +186,15 @@ Im geschlossenen Regelkreis bekommt die Policy die gerenderten Kamerabilder und 
           <div><b class="sim">16/20</b><span>Würfel erreicht</span></div>
           <div><b class="sim">0/20</b><span>Würfel angehoben</span></div>
         </div>
-        <p class="lede small">N1.6 @44 000 ohne Co-Training, 20 Episoden à 120 s. N1.7: 7/20 erreicht, 0/20 angehoben.</p>`,
+        <p class="lede small">N1.6 @44 000 ohne Co-Training, 20 Episoden à 120 s. N1.7: 7/20 erreicht, 0/20 angehoben.</p>
+        <p class="tag check">Inferenz-Kette geprüft: Basismodell auf RoboCasa 47,7 % (veröffentlicht 47,8 %)</p>`,
       state: () => ({
         sep: S1,
         cam: cam([1.75, 1.45, 1.75], [1.15, 0.98, 0.33], 38, 0.2),
         anim: { sim: 'miss' },
         restart: true,
       }),
-      source: 'closed_loop.csv · Läufe 81, 82',
+      source: 'closed_loop.csv · Läufe 81, 82 · docs/ergebnisse/basismodell-referenz-eval.md',
       notes: `(1:00) Das ist das ehrliche Ergebnis ohne weitere Maßnahmen: In 16 von 20 Episoden erreicht die Hand den Würfel, angehoben wird er nie. N1.7 ist noch schwächer.
 Die Animation zeigt das typische Bild: hinfahren, Hand kaum schließen, Würfel anschubsen.
 Ist die Simulation kaputt? Nein: Mit dem Basismodell auf dem Referenz-Benchmark RoboCasa messen wir 47,7 % gegen 47,8 % erwartet. Die Pipeline stimmt.
@@ -180,7 +204,7 @@ Also Detektivarbeit: Wir haben zwei Ursachen gefunden und gemessen.`,
       id: 'registrierung',
       capture: 4.0, // s Simulationszeit bis zum Standbild (Export)
       kicker: 'Blocker 1 · Registrierung',
-      time: 90,
+      time: 80,
       steps: 2,
       html: (k) => `
         <h2>Die Würfel liegen 3 cm daneben</h2>
@@ -189,7 +213,7 @@ Also Detektivarbeit: Wir haben zwei Ursachen gefunden und gemessen.`,
           <figcaption>Demo-Wiedergabe („Orakel“), angehoben (lifted_clear) von 8 Episoden je Versatz · Lauf 62</figcaption></figure>` : ''}`,
       state: () => ({
         sep: S1,
-        cam: cam([1.3, 1.45, 1.32], [1.3, 0.9, 0.36], 30, 0.22),
+        cam: cam([2.05, 1.72, 1.95], [1.2, 0.97, 0.3], 30, 0.24),
         anim: { sim: 'shift' },
         show: ['shift'],
         restart: true,
@@ -213,7 +237,7 @@ Die Ursache des Versatzes ist offen; die Korrektur stimmt nur im Mittel. Aber er
       state: (k) => ({
         sep: S1,
         bars: k ? [8, 29] : [13, 36],
-        cam: cam([2.6, 1.5, 3.6], [2.2, 0.75, 0.4], 38, 0.15),
+        cam: cam([2.3, 1.6, 4.4], [2.0, 0.8, 0.4], 38, 0.21),
       }),
       source: 'Läufe 65/66 (N1.6 @30 000, N1.7 @44 000), Lauf 70 · Open Loop, MSE Hände',
       notes: `(1:15) Zweiter Test: Wir nehmen exakt denselben Zustand und dieselbe Aktion aus dem Datensatz, tauschen aber nur das Bild – echt gegen gerendert.
@@ -224,7 +248,7 @@ Fußnote: Die ×13 gelten für N1.6 @30 000; mit dem Gate-Protokoll ist @44 000 
     {
       id: 'cotraining',
       kicker: 'Lösungsansatz',
-      time: 90,
+      time: 80,
       steps: 1,
       panel: 'right',
       html: () => `
@@ -246,13 +270,13 @@ Die beiden Welten rücken zusammen – aber sie berühren sich nicht.`,
       id: 'griffe',
       capture: 5.6, // s Simulationszeit bis zum Standbild (Export)
       kicker: 'Erste Griffe',
-      time: 90,
+      time: 80,
       steps: 1,
       html: () => `
         <h2>Die Policy greift zum ersten Mal</h2>
         <div class="bigstats">
-          <div><b class="sim">2/60</b><span>angehoben = 3 % (KI 0,4–11,5 %)</span></div>
-          <div><b class="sim">73 %</b><span>der Demo-Fingerspanne (p = 5·10⁻⁶)</span></div>
+          <div><b class="sim">2/60</b><span>frei angehoben = 3 %<small>95-%-KI 0,4–11,5 %</small></span></div>
+          <div><b class="sim">73 %</b><span>der Demo-Fingerspanne<small>vorher 25 % · p = 5·10⁻⁶</small></span></div>
         </div>
         <p class="lede small">N1.6 mit Co-Training (cube4 @44 000) auf allen 60 Testlagen. Gegen 0/20 ohne Co-Training statistisch nicht trennbar.</p>`,
       state: () => ({
@@ -280,7 +304,7 @@ Aber ehrlich: 2 von 60 gegen 0 von 20 ist statistisch nicht zu trennen. Es ist e
       state: () => ({
         sep: S2,
         show: ['columns'],
-        cam: cam([0.0, 1.55, 4.9], [0, 0.42, 1.6], 38, 0.2),
+        cam: cam([0.0, 1.6, 5.7], [0, 0.45, 1.6], 38, 0.24),
       }),
       source: 'closed_loop.csv · Lauf 82 (vision-v2 @44 000) und Läufe 88+97 (cube4 @44 000) · 120 s je Episode',
       notes: `(1:00) Die Stufen im Überblick: erreicht heißt Fingerkuppe höchstens 4 cm vom Würfel, berührt heißt Würfel mehr als 1 cm verschoben, angehoben heißt Unterseite über 2 cm in der Luft mit Hand in der Nähe, gestapelt ist der fertige Turm.
@@ -312,7 +336,7 @@ Stand: einmal end-to-end gelaufen, 2 Quell-Episoden × 3 Varianten, rund 65 GB G
     {
       id: 'grenzen',
       kicker: 'Grenzen und nächste Schritte',
-      time: 75,
+      time: 70,
       steps: 1,
       html: () => `
         <h2>Kein Turm, kein Robotertest</h2>
@@ -329,18 +353,105 @@ Dazu Schwächen der Metriken: „angehoben“ zählt auch einen Würfel, der nur
 Nächste Schritte in dieser Reihenfolge: erstens der Robotertest, er entscheidet, ob der Echtbild-Verlust von N1.6 tragbar ist. Zweitens die Griffrate heben – nach unserer vorab festgelegten Regel mit mehr Render-Episoden, alternativ RL, das jetzt erstmals ein Startsignal hat. Drittens Gate und Erfolgskriterium nachschärfen.`,
     },
     {
+      id: 'verlauf',
+      kicker: 'Rückblick · Verlauf',
+      time: 55,
+      steps: 1,
+      layout: 'timeline',
+      html: () => `
+        <h2>Sieben Monate – zwei davon ohne passende Hardware</h2>
+        <div class="panel tl">
+          <div class="tl-months">${['April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober'].map((m) => `<span>${m}</span>`).join('')}</div>
+          <div class="tl-lane"><i>Rechnen</i>
+            <b class="rent" style="--a:0;--b:4">Mietkarten · vast.ai, trooper.ai · ~100 € privat</b>
+            <b class="kis" style="--a:2;--b:7">KISSKI · 4× A100 · Training</b>
+            <b class="ikr" style="--a:3;--b:7">IKR-Server · 2× RTX PRO 6000 · Simulation</b>
+          </div>
+          <div class="tl-events">
+            <p style="--m:0">Start, drei Stränge parallel</p>
+            <p style="--m:1">Warten auf Zugänge</p>
+            <p style="--m:2">Läufe 1–2 · erste Sim-Eval 0/20</p>
+            <p style="--m:3">RoboCasa-Check der Inferenz</p>
+            <p style="--m:4">Isaac Sim 6.0 · Lauf 3 · Geometrie korrigiert</p>
+            <p style="--m:5">N1.7-Pfad · Cosmos-Pipeline</p>
+            <p class="hot" style="--m:6">Lauf 4 · beide Blocker gemessen · Co-Training</p>
+          </div>
+        </div>`,
+      state: () => ({ sep: S2, cam: cam([0.0, 1.25, 4.4], [0, 0.42, 0.3], 38, 0) }),
+      source: 'Kap. 2 (Rechenumgebungen), Kap. 8 (Verlauf, Ressourcen) · docs/historie.md',
+      notes: `(0:55) Kurzer Blick zurück: Das Projekt lief von April bis Oktober.
+Die ersten zwei Monate brachten wenig sichtbaren Fortschritt. Unsere eigenen Rechner haben 8 bzw. 12 GB Grafikspeicher, GR00T braucht schon bei kleinster Batchgröße 24 GB. Also liefen alle größeren Versuche auf gemieteten Karten – rund 100 Euro aus eigener Tasche.
+Ab Juni trug KISSKI das Training, 44 000 Schritte in 8 bis 12 Stunden. Rendern kann der Cluster aber nicht, A100 und H100 haben keine RT-Kerne. Die Simulation lief ab Juli auf dem IKR-Server; dessen Blackwell-Karten haben im August den Umstieg auf Isaac Sim 6.0 erzwungen.
+Der eigentliche Durchbruch in der Diagnose kam im Oktober: beide Blocker gemessen, dann Co-Training.`,
+    },
+    {
+      id: 'fehler',
+      capture: 3.0,
+      kicker: 'Rückblick · Fehler ohne Fehlermeldung',
+      time: 60,
+      steps: 1,
+      html: () => `
+        <h2>Die teuersten Fehler meldeten sich nicht</h2>
+        <div class="cards4">
+          <div><b>Split nicht aktiv</b><span>Im ersten Lauf gab es keine zurückgehaltenen Testepisoden: Die Validierungs-Einstellung im GR00T-Code wird nirgends ausgewertet.</span></div>
+          <div><b>Kameras um 95–137° falsch ausgerichtet</b><span>Die Prüfung nutzte dieselbe falsche Umrechnung wie die Kamera selbst.</span></div>
+          <div class="sim"><b>Hand schloss nie ganz</b><span>Vier Fingergelenke falsch gespiegelt, die Sim kappte die Sollwerte stumm. Becken 0,85 statt 0,764 m. Behoben am 24.08.</span></div>
+          <div class="sim"><b>Würfel 3 cm zu weit innen</b><span>Erst sichtbar, als das Demo-Replay als Referenz gemessen wurde (Lauf 62).</span></div>
+        </div>`,
+      state: () => ({
+        sep: S2,
+        anim: { sim: 'clamp' },
+        restart: true,
+        cam: cam([2.3, 1.55, 2.2], [1.2, 1.0, 0.35], 38, 0.26),
+      }),
+      source: 'Kap. 8.2 der Ausarbeitung · Läufe 34, 62 · Cosmos: Kap. 6.3',
+      notes: `(1:00) Die meiste Zeit haben nicht Abstürze gekostet, sondern Fehler, die plausible, aber falsche Ergebnisse lieferten.
+Der Train/Test-Split war im ersten Lauf gar nicht aktiv. Die Sim-Kameras schauten um 95 bis 137 Grad in die falsche Richtung – und unsere Prüfung hat das nicht gemerkt, weil sie dieselbe falsche Umrechnung benutzte.
+Am teuersten: Eine Vorzeichenumkehr an vier Fingergelenken. Die Simulation hat die Sollwerte ohne Meldung begrenzt – die Hand konnte bis zum 24. August nie ganz schließen. Das sehen Sie rechts nachgestellt. Alle Greifzahlen davor sind nur innerhalb dieser Geometrie vergleichbar.
+Und der 3-cm-Versatz fiel erst auf, als wir die Referenz gemessen haben. Bei Cosmos genauso: OpenCV las die AV1-Videos nicht und lieferte stumm null Frames.
+Lehre: Prüfungen müssen testen, was später wirklich passiert – unabhängig vom Code, der geprüft wird.`,
+    },
+    {
+      id: 'lessons',
+      kicker: 'Lessons Learned',
+      time: 55,
+      steps: 1,
+      html: () => `
+        <h2>Was wir beim nächsten Mal zuerst tun</h2>
+        <div class="lesson-main"><b>Zielumgebung zuerst festlegen – und die Trainingsdaten genau dort erzeugen.</b><span>Beide Blocker sind Folgen des Wechsels von echten Daten zur Bewertung in der Simulation (Real-to-Sim).</span></div>
+        <ol class="lessons">
+          <li><b>Referenz zuerst</b> Erst muss das Demo-Replay die Aufgabe lösen, dann wird die Policy gemessen.</li>
+          <li><b>Wirkung messen, nicht Ähnlichkeit</b> SigLIP-Abstand 0,22 sah gut aus (echt–echt 0,27) – die Policy sah trotzdem fast nichts.</li>
+          <li><b>Regeln vorab, als Zahl</b> Genug Episoden, feste Seeds, Erfolgskriterium vor dem Lauf festlegen.</li>
+        </ol>`,
+      state: () => ({ sep: S3, seam: true, cam: cam([0.9, 2.1, 4.8], [0.3, 0.95, 0.3], 38, 0.3) }),
+      source: 'Kap. 8.5 der Ausarbeitung (Lessons Learned) · Läufe 22, 57, 62, 65, 66, 80',
+      notes: `(0:55) Wenn wir das Projekt noch einmal anfangen würden, dann so:
+Erstens und am wichtigsten: die Zielumgebung am Anfang festlegen und die Trainingsdaten genau dort erzeugen. Wir haben auf echten Daten trainiert und in der Simulation bewertet – beide Blocker kommen aus diesem Wechsel. Ist das Ziel die Simulation, teleoperiert man den simulierten Roboter; ist es der echte Roboter, bewertet man auch dort. Co-Training war nur ein nachträglicher Behelf.
+Zweitens: Referenz zuerst. Bis Lauf 56 haben wir Policies gegen eine Referenz von praktisch null gemessen.
+Drittens: Wirkung messen, nicht Ähnlichkeit. Der SigLIP-Bildabstand sagte „ähnlich genug“, die Policy verlor auf Sim-Bildern trotzdem so viel wie mit schwarzen Bildern.
+Viertens: Regeln vorab und als Zahl. Unser vorregistriertes Gate hat eine Schönfärberei verhindert – aber „deutlich besser“ war nicht als Zahl festgelegt.`,
+    },
+    {
       id: 'fazit',
       kicker: 'Fazit',
-      time: 45,
-      steps: 1,
+      time: 50,
+      steps: 2,
       layout: 'center',
-      html: () => `
+      html: (k) => k === 0 ? `
+        <div class="goals">
+          <div class="ok"><i>✓</i><b>Reproduzierbares Fine-Tuning</b><span>lokal und auf KISSKI; N1.6 und N1.7 auf Echtbildern gleichauf</span></div>
+          <div class="ok"><i>✓</i><b>Bewertung ohne Roboter</b><span>erklärt das Scheitern: Würfellage und Domain-Gap gemessen</span></div>
+          <div class="ok"><i>✓</i><b>Dokumentierte Übergabe</b><span>Schnittstellen, Anleitung, Laborbuch mit Läufen 1–97</span></div>
+          <div class="open"><i>○</i><b>Offen</b><span>kein Turm gestapelt, Robotertest steht aus</span></div>
+        </div>` : `
         <h2 class="big">Das Training gelingt. Die Lücke liegt zwischen Trainingsdaten und Bewertung – und sie ist jetzt vermessen.</h2>`,
       state: () => ({ sep: S3, seam: true, cam: cam([0, 2.2, 6.0], [0, 0.6, 0]) }),
       source: 'Kap. 9 der Ausarbeitung (Fazit)',
-      notes: `(0:45) Wenn Sie einen Satz mitnehmen: Das Fine-Tuning funktioniert reproduzierbar, auf echten Bildern folgt das Modell den Demonstrationen.
-Gescheitert ist es an der Lücke zwischen Daten und Bewertung – zwei Ursachen, Würfellage und Bildstil, sind gemessen, und Co-Training verkleinert die zweite.
-Rückblickend wären beide Blocker vermeidbar gewesen, wenn Trainingsdaten und Bewertung aus derselben Umgebung gestammt hätten. Danke!`,
+      notes: `(0:50) Zurück zu den drei Zielen vom Anfang. Erstens: Das Fine-Tuning läuft reproduzierbar, lokal und auf KISSKI; auf echten Bildern folgt das Modell den Demonstrationen, N1.6 und N1.7 gleichauf.
+Zweitens: Die Bewertung ohne Roboter steht und erklärt das Scheitern mit zwei gemessenen Ursachen. Drittens: Schnittstellen, Anleitung und das Laborbuch liegen im Repository.
+Offen bleibt die Aufgabe selbst: kein Turm, und ob das Modell am echten Roboter greift, wissen wir nicht.
+[Klick] Wenn Sie einen Satz mitnehmen: Das Training gelingt. Gescheitert ist es an der Lücke zwischen Daten und Bewertung – und die ist jetzt vermessen. Danke!`,
     },
     {
       id: 'credits',
@@ -362,9 +473,137 @@ Rückblickend wären beide Blocker vermeidbar gewesen, wenn Trainingsdaten und B
       source: '',
       notes: `(0:30) Quellen und Lizenzen. Fragen gern – Details zu jeder Zahl stehen mit Laufnummer im Repository.`,
     },
+    // ---------- Backup für die Fragerunde (nicht im Zeitplan, Seitenzahl „B1“ …) ----------
+    {
+      id: 'b-regelkreis',
+      backup: true,
+      kicker: 'Backup · Regelkreis',
+      time: 0,
+      steps: 1,
+      layout: 'backup',
+      html: () => `
+        <h2>Policy-Server und Regelkreis</h2>
+        <table class="btable">
+          <tr><th>Protokoll</th><td>ZeroMQ REQ/REP, Port 5555, msgpack · Endpunkt <code>get_action</code> (dazu ping, reset, get_modality_config, kill)</td></tr>
+          <tr><th>Anfrage</th><td>4 Kamerabilder 480 × 640 RGB · 4 × 7 Gelenkwinkel (rad) · Aufgabentext „stack three block“</td></tr>
+          <tr><th>Antwort</th><td>16 × 28 absolute Gelenkziele; Arme sagt das Modell relativ zum Zustand voraus, der Server rechnet sie um</td></tr>
+          <tr><th>Takt</th><td>Sim führt 8 der 16 Ziele mit 30 Hz aus (267 ms), dann neue Anfrage</td></tr>
+          <tr><th>Latenz</th><td>N1.6 auf RTX PRO 6000, 4 Denoising-Schritte: 74 ms im Server, ~88 ms über ZMQ; bis 188 ms bei geteilter GPU</td></tr>
+          <tr><th>Robustheit</th><td>Client wartet höchstens 20 s, danach Neuverbindung · ein Roboter ließe sich mit demselben Protokoll anbinden</td></tr>
+        </table>`,
+      state: () => ({ sep: S3, orbit: { c: [0, 0.9, 0.2], r: 5.2, h: 2.6, speed: 0.03, phase: 1.2, shift: 0 } }),
+      source: 'Kap. 3.3 der Ausarbeitung · docs/schnittstellen.md · docs/simulation/inferenz-optimierung.md',
+      notes: `Backup: Details zum Policy-Server, falls nach Latenz, Protokoll oder Roboteranbindung gefragt wird.`,
+    },
+    {
+      id: 'b-stufen',
+      backup: true,
+      kicker: 'Backup · Bewertungsstufen',
+      time: 0,
+      steps: 1,
+      layout: 'backup',
+      html: () => `
+        <h2>Bewertungsstufen im Closed Loop</h2>
+        <table class="btable">
+          <tr><th>reached</th><td>Fingerkuppe ≤ 4 cm von der Würfelmitte</td></tr>
+          <tr><th>grasp_attempted</th><td>Fingerspanne des Kommandos ≥ 30 % der Demo-Spanne (2,094 rad)</td></tr>
+          <tr><th>touched</th><td>Würfel um > 1 cm verschoben</td></tr>
+          <tr><th>lifted</th><td>Würfelschwerpunkt > 2 cm angehoben (zählt auch Kippen: +1,04 cm Kante, +1,83 cm Ecke)</td></tr>
+          <tr><th>lifted_clear</th><td>Würfelunterseite > 2 cm über dem Tisch und im selben Schritt eine Fingerkuppe ≤ 4 cm entfernt (seit 13.10.)</td></tr>
+          <tr><th>stacked</th><td>drei Würfel < 3 cm seitlich versetzt, Höhe > 2 Kanten − 2 cm, alle < 0,05 m/s</td></tr>
+        </table>
+        <p class="bnote">Intervalle exakt nach Clopper-Pearson: 0/20 → 0–17 %, 2/60 → 0,4–11,5 % · abgebrochene Episoden zählen nicht · Treffer im Video bestätigt</p>`,
+      state: () => ({ sep: S3, orbit: { c: [0, 0.9, 0.2], r: 5.2, h: 2.6, speed: 0.03, phase: 1.6, shift: 0 } }),
+      source: 'Kap. 3.4 und 7.3 der Ausarbeitung · Simulation/g1_dex3_sim',
+      notes: `Backup: Definition der Stufen und ihrer bekannten Schwächen (lifted zählt Kippen, daher lifted_clear).`,
+    },
+    {
+      id: 'b-gate',
+      backup: true,
+      kicker: 'Backup · Vorregistriertes Gate',
+      time: 0,
+      steps: 1,
+      layout: 'backup',
+      html: () => `
+        <h2>Modell C öffnet die Hand fast dreimal so weit</h2>
+        <figure class="panel bfig">${PresCharts.spanne()}
+          <figcaption>Max. Fingerspanne je Episode, Median und Spannweite · 10 Episoden à 40 s · Lauf 96 · exakter Rangtest, einseitig</figcaption></figure>
+        <ul class="bside">
+          <li><b>p = 0,001</b> gegen die vorregistrierte Referenz (Lauf 34, alte Szene)</li>
+          <li><b>p = 5 · 10⁻⁶</b> gegen dasselbe Rezept ohne Renderdaten (vision-v2)</li>
+          <li><b>p = 0,07</b> gegen das älteste Modell (Lauf 1) – nur Tendenz</li>
+          <li class="dim">Belastbar ist das veränderte Verhalten, nicht die Griffrate.</li>
+        </ul>`,
+      state: () => ({ sep: S3, orbit: { c: [0, 0.9, 0.2], r: 5.2, h: 2.6, speed: 0.03, phase: 2.0, shift: 0 } }),
+      source: 'closed_loop.csv (Lauf 96) · Kap. 5.5.4 der Ausarbeitung · docs/training/co-training.md §5',
+      notes: `Backup: Die vorab festgelegte Regel war „Hand öffnet deutlich weiter als vorher“. Schwächen: „deutlich“ nicht als Zahl, Referenz aus der alten Szene; deshalb zusätzlich Vergleiche in der heutigen Szene.`,
+    },
+    {
+      id: 'b-modelle',
+      backup: true,
+      kicker: 'Backup · Modelle',
+      time: 0,
+      steps: 1,
+      layout: 'backup',
+      html: () => `
+        <h2>Modelle und Checkpoints</h2>
+        <table class="btable models">
+          <tr><th>Modell</th><th>Lauf</th><th>Gen.</th><th>Trainingsdaten</th><th>Hugging Face luca-mue/groot-g1dex3-…</th></tr>
+          <tr><td>N1.6 vision-v2</td><td>3</td><td>N1.6</td><td>Unitree, Episoden 0–239</td><td>vision-v2-44000</td></tr>
+          <tr><td>N1.7 vision-v1</td><td>4</td><td>N1.7</td><td>Unitree, Episoden 0–239</td><td>n17-vision-v1-ckpt44000</td></tr>
+          <tr><td>Modell A</td><td>75</td><td>N1.7</td><td>+ Render 5 cm</td><td>cotrain-v3-cube5-n17-ckpt44000</td></tr>
+          <tr><td>Modell B</td><td>73</td><td>N1.6</td><td>+ Render 5 cm</td><td>cotrain-v3-cube5-ckpt44000</td></tr>
+          <tr class="hi"><td>Modell C</td><td>74</td><td>N1.6</td><td>+ Render 4 cm · bestes in der Sim</td><td>cotrain-v3-cube4-ckpt44000</td></tr>
+          <tr><td>Modell D</td><td>76</td><td>N1.7</td><td>+ Render 4 cm</td><td>cotrain-v3-cube4-n17-ckpt44000</td></tr>
+        </table>
+        <p class="bnote">Alle 44 000 Schritte · Render-Datensätze v3: 187 Episoden, 29 890 Frames je Würfelgröße, Mischung 0,15 · N1.7 mit NVIDIA-Rezept (State-Dropout 0,2)</p>`,
+      state: () => ({ sep: S3, orbit: { c: [0, 0.9, 0.2], r: 5.2, h: 2.6, speed: 0.03, phase: 2.4, shift: 0 } }),
+      source: 'Kap. 2.5 und 3.2 der Ausarbeitung (Modelle, Checkpoint-Schnittstelle)',
+      notes: `Backup: Welches Modell ist welches – für Fragen nach A–D und den Hugging-Face-Repositorys.`,
+    },
+    {
+      id: 'b-rechnen',
+      backup: true,
+      kicker: 'Backup · Rechenumgebungen',
+      time: 0,
+      steps: 1,
+      layout: 'backup',
+      html: () => `
+        <h2>Rechenumgebungen</h2>
+        <table class="btable">
+          <tr><th>Eigene Rechner</th><td>RTX 4070 Laptop (8 GB), RTX 5070 (12 GB) · Entwicklung, erste Container-Tests · für GR00T (≥ 24 GB) nicht ausreichend</td></tr>
+          <tr><th>Mietkarten</th><td>vast.ai, trooper.ai · erste Trainings- und Sim-Versuche · ~100 € privat bezahlt</td></tr>
+          <tr><th>KISSKI (GWDG)</th><td>4 × A100 80 GB, H100 94 GB · SLURM, Apptainer, max. 48 h je Job · Training, Open Loop · ab Juni, Zugang bis Dezember 2026</td></tr>
+          <tr><th>IKR-Server</th><td>2 × RTX PRO 6000 (Blackwell) · Simulation, Gate, Rendering · ab Juli, geteilt, häufig VRAM voll</td></tr>
+        </table>
+        <p class="bnote">Isaac Sim braucht RT-Kerne: A100 und H100 haben keine, die Simulation läuft daher nie auf KISSKI · Blackwell erzwang Isaac Sim 6.0</p>`,
+      state: () => ({ sep: S3, orbit: { c: [0, 0.9, 0.2], r: 5.2, h: 2.6, speed: 0.03, phase: 2.8, shift: 0 } }),
+      source: 'Kap. 2.3 der Ausarbeitung (Rechenumgebungen)',
+      notes: `Backup: Hardware und warum Training und Simulation auf verschiedenen Maschinen laufen.`,
+    },
+    {
+      id: 'b-team',
+      backup: true,
+      kicker: 'Backup · Arbeitsteilung',
+      time: 0,
+      steps: 1,
+      layout: 'backup',
+      html: () => `
+        <h2>Wer hat was gemacht</h2>
+        <table class="btable">
+          <tr><th>Infrastruktur</th><td>Container-Trainingspipeline, KISSKI-Anbindung, Bedienoberfläche run.sh <em>Luca Mücke</em></td></tr>
+          <tr><th>Training und Daten</th><td>Roboterkonfiguration, Konvertierung, Split, Checkpoint-Wahl <em>Luca Mücke</em> · Migration auf N1.7 <em>Matthias Späth</em> · Cosmos-Augmentierung <em>Maximilian Berger</em></td></tr>
+          <tr><th>Simulation</th><td>Isaac-Lab-Szene, Kalibrierung, Diagnose, Co-Training, RL-Pipeline <em>Luca Mücke</em> · Replay-Videos, Würfellage <em>gemeinsam</em> · Inferenz-Optimierung <em>Matthias Späth</em></td></tr>
+          <tr><th>Dokumentation</th><td>Repository-Wiki, Ausarbeitung <em>gemeinsam</em></td></tr>
+        </table>
+        <p class="bnote">Geplant waren drei Pakete mit je einer Person (Infrastruktur, Training, Simulation); im Verlauf verschoben sich die Schwerpunkte.</p>`,
+      state: () => ({ sep: S3, orbit: { c: [0, 0.9, 0.2], r: 5.2, h: 2.6, speed: 0.03, phase: 3.2, shift: 0 } }),
+      source: 'Kap. 1.4 der Ausarbeitung (Aufteilung der Arbeit)',
+      notes: `Backup: Arbeitsteilung laut Ausarbeitung, Tabelle 1.2.`,
+    },
   ];
 
-  // Vorher/Nachher-Regler (Station 6)
+  // Vorher/Nachher-Regler (Station 'sim')
   function compare(k) {
     const right = k >= 2 ? 'sim70_left_high' : 'sim_left_high';
     const lab = k >= 2 ? 'Sim, angeglichen (Lauf 70)' : 'Sim, erste Szene';
@@ -378,7 +617,7 @@ Rückblickend wären beide Blocker vermeidbar gewesen, wenn Trainingsdaten und B
       <figcaption>Kopfkamera links · Regler ziehen</figcaption></figure>`;
   }
 
-  // Der Pfad ist nur in Station 4 voll und in Station 5 gedimmt zu sehen
+  // Der Pfad ist nur in 'pipeline' voll und in 'training' gedimmt zu sehen
   stations.forEach((s) => {
     const st = s.state;
     s.state = (k) => Object.assign({ pipe: -1 }, st(k));

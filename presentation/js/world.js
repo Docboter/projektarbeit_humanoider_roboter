@@ -323,14 +323,14 @@
   }
 
   const up = [0, 1, 0];
-  // Arme zurückgenommen, damit der Blick auf die Würfel frei ist (Station 8)
+  // Arme zurückgenommen, damit der Blick auf die Würfel frei ist (Station 'registrierung')
   const ARMS_BACK = {
     left_shoulder_pitch_joint: 0.35, right_shoulder_pitch_joint: 0.35,
     left_shoulder_roll_joint: 0.25, right_shoulder_roll_joint: -0.25,
     left_elbow_joint: 0.9, right_elbow_joint: 0.9,
   };
   const SCRIPTS = {
-    // Station 2: das Ziel, als Animation (keine Messung).
+    // Station 'aufgabe': das Ziel, als Animation (keine Messung).
     stack: {
       loop: true,
       steps: [
@@ -359,7 +359,7 @@
         { a: 'wait', d: 2.5 },
       ],
     },
-    // Station 7: Hand erreicht den Würfel, schließt kaum, schiebt ihn an.
+    // Station 'null': Hand erreicht den Würfel, schließt kaum, schiebt ihn an.
     miss: {
       loop: true,
       steps: [
@@ -379,7 +379,7 @@
         { a: 'wait', d: 1.5 },
       ],
     },
-    // Station 8: Würfel 3 cm nach außen (Orakel-Korrektur).
+    // Station 'registrierung': Würfel 3 cm nach außen (Orakel-Korrektur).
     shift: {
       loop: false,
       steps: [
@@ -390,7 +390,7 @@
         { a: 'nudge', cube: 'red', by: [-0.03, 0, 0], d: 1.4 },
       ],
     },
-    // Station 11: der erste Griff (Animation; Beleg ist das Standbild aus Lauf 88).
+    // Station 'griffe': der erste Griff (Animation; Beleg ist das Standbild aus Lauf 88).
     grasp: {
       loop: true,
       steps: [
@@ -407,6 +407,26 @@
         { a: 'grip', side: 'right', to: 0.08, d: 0.4 },
         { a: 'rest', side: 'right', d: 1.0 },
         { a: 'wait', d: 1.0 },
+      ],
+    },
+    // Station 'fehler': Fingergelenke falsch gespiegelt, die Sim kappt die Sollwerte – die Hand
+    // schließt nur zur Hälfte, der Würfel rutscht weg (nachgestellt, vor der Korrektur vom 24.08.).
+    clamp: {
+      loop: true,
+      steps: [
+        { a: 'reset' },
+        { a: 'wait', d: 0.5 },
+        { a: 'reach', side: 'right', cube: 'red', off: [0, 0.09, 0], up, d: 1.1 },
+        { a: 'reach', side: 'right', cube: 'red', off: [0, 0.005, 0], up, d: 0.6 },
+        { a: 'grip', side: 'right', to: 0.3, d: 0.35 },
+        { a: 'wait', d: 0.5 },
+        { a: 'grip', side: 'right', to: 0.27, d: 0.12 },
+        { a: 'grip', side: 'right', to: 0.31, d: 0.12 },
+        { a: 'grip', side: 'right', to: 0.28, d: 0.12 },
+        { a: 'reach', side: 'right', cube: 'red', off: [0, 0.07, 0], up, d: 0.8 },
+        { a: 'grip', side: 'right', to: 0.08, d: 0.4 },
+        { a: 'rest', side: 'right', d: 1.0 },
+        { a: 'wait', d: 1.2 },
       ],
     },
     idle: { loop: false, steps: [{ a: 'reset' }] },
@@ -679,7 +699,7 @@
     return m;
   }
 
-  // Station 9: Hand-Fehler Sim-Bild / Echtbild (Läufe 65/66, Lauf 70)
+  // Station 'domain-gap': Hand-Fehler Sim-Bild / Echtbild (Läufe 65/66, Lauf 70)
   const BAR_UNIT = 0.034;
   function buildBars() {
     const g = new T.Group();
@@ -715,21 +735,22 @@
     });
   }
 
-  // Station 12: Stufen ohne vs. mit Co-Training (closed_loop.csv, Läufe 82 und 88+97)
+  // Station 'stufen': Stufen ohne vs. mit Co-Training (closed_loop.csv, Läufe 82 und 88+97)
   function buildColumns() {
     const g = new T.Group();
     World.columns = [];
     const stages = ['erreicht', 'berührt', 'angehoben', 'gestapelt'];
     stages.forEach((s, i) => {
-      const x = (i - 1.5) * 0.5;
-      const a = bar(0x5f7186, 0.15);
-      a.position.set(x - 0.1, 0, 0);
-      const b = bar(COL.cyan, 0.15);
-      b.position.set(x + 0.1, 0, 0);
-      const la = makeLabel('', { color: '#aab6c3', size: 0.05 });
-      const lb = makeLabel('', { color: hex(COL.cyan), size: 0.05 });
-      const base = makeLabel(s, { color: '#e8edf2', size: 0.065 });
-      base.position.set(x, 0.035, 0.2);
+      const x = (i - 1.5) * 0.62;
+      const a = bar(0x5f7186, 0.16);
+      a.position.set(x - 0.11, 0, 0);
+      const b = bar(COL.cyan, 0.16);
+      b.position.set(x + 0.11, 0, 0);
+      const la = makeLabel('', { color: '#c3ccd6', size: 0.068 });
+      const lb = makeLabel('', { color: hex(COL.cyan), size: 0.068 });
+      for (const l of [la, lb]) l.material.depthTest = false;
+      const base = makeLabel(s, { color: '#e8edf2', size: 0.08 });
+      base.position.set(x, 0.045, 0.24);
       g.add(a, b, la, lb, base);
       World.columns.push({ a, b, la, lb, x });
     });
@@ -751,13 +772,15 @@
         c.la.setText(`${data.a[i]}/${data.na}`);
         c.lb.setText(`${data.b[i]}/${data.nb}`);
       }
-      c.la.position.set(c.x - 0.1, fa * H * u + 0.05, 0);
-      c.lb.position.set(c.x + 0.1, fb * H * u + 0.05, 0);
+      // Niedrige Säulen: Beschriftungen versetzt, damit sie sich nicht überlappen
+      const low = Math.max(fa, fb) * H * u < 0.2;
+      c.la.position.set(c.x - 0.11, fa * H * u + 0.06, 0.09);
+      c.lb.position.set(c.x + 0.11, fb * H * u + (low ? 0.16 : 0.06), 0.09);
     });
   }
 
   function buildScreens() {
-    // Station 11: Standbild des ersten Griffs am Sim-Zwilling
+    // Station 'griffe': Standbild des ersten Griffs am Sim-Zwilling
     const griff = framedImage('griff_crop', 0.78, COL.cyan);
     griff.position.set(1.05, 1.32, 0.35);
     griff.rotation.y = -0.35;
@@ -768,7 +791,7 @@
     World.griffScreen = griff;
     setOpacity(griff, 0);
 
-    // Station 13: Cosmos – Original und Variante, Überblendung im Shader (ein Draw-Call)
+    // Station 'cosmos': Cosmos – Original und Variante, Überblendung im Shader (ein Draw-Call)
     const load = (k) => {
       const img = new Image();
       const t = new T.Texture(img);
@@ -810,7 +833,7 @@
   }
 
   function buildShiftMarkers() {
-    // Station 8: Geisterwürfel an der alten Lage + Beschriftung „3 cm“
+    // Station 'registrierung': Geisterwürfel an der alten Lage + Beschriftung „3 cm“
     const g = new T.Group();
     const mk = (x) => {
       const m = new T.Mesh(
@@ -827,10 +850,10 @@
       return m;
     };
     g.add(mk(0.15), mk(-0.15));
-    const l1 = makeLabel('3 cm →', { color: hex(COL.cyan), size: 0.028 });
-    l1.position.set(0.17, CUBE_Y + 0.055, 0.36);
-    const l2 = makeLabel('← 3 cm', { color: hex(COL.cyan), size: 0.028 });
-    l2.position.set(-0.17, CUBE_Y + 0.055, 0.36);
+    const l1 = makeLabel('3 cm →', { color: hex(COL.cyan), size: 0.036 });
+    l1.position.set(0.18, CUBE_Y + 0.07, 0.36);
+    const l2 = makeLabel('← 3 cm', { color: hex(COL.cyan), size: 0.036 });
+    l2.position.set(-0.18, CUBE_Y + 0.07, 0.36);
     for (const l of [l1, l2]) l.material.depthTest = false;
     g.add(l1, l2);
     World.sim.group.add(g);
