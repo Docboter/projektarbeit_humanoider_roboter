@@ -34,13 +34,14 @@
   }
 
   // Station 5: Validierungs-MSE je Checkpoint (20 Testepisoden × 750 Schritte)
-  function valMse() {
+  function valMse(o) {
+    o = o || {};
     const rows = csv('val_mse_lauf3_lauf4.csv');
     const W = 880, H = 500, L = 110, R = 40, Tp = 30, B = 80;
     const x = (s) => L + (s / 45000) * (W - L - R);
-    const y = (v) => Tp + (1 - (v - 0.004) / (0.0105 - 0.004)) * (H - Tp - B);
+    const y = (v) => Tp + (1 - (v - 0.004) / (0.0125 - 0.004)) * (H - Tp - B);
     let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Validierungs-MSE Lauf 3 und Lauf 4">`;
-    for (const v of [0.004, 0.006, 0.008, 0.01]) {
+    for (const v of [0.004, 0.006, 0.008, 0.01, 0.012]) {
       s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${GRID}"/>`;
       s += text(L - 12, y(v) + 7, de(v, 3), { anchor: 'end', fill: DIM, size: 19 });
     }
@@ -57,11 +58,24 @@
     ];
     series.forEach(([k, col, dash, name], si) => {
       const pts = rows.filter((r) => r[k]).map((r) => [+r.schritt, +r[k]]);
-      s += `<polyline fill="none" stroke="${col}" stroke-width="4" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.map((p) => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`;
-      for (const p of pts) s += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="6" fill="${col}"/>`;
+      const poly = pts.map((p) => x(p[0]) + ',' + y(p[1])).join(' ');
+      if (o.animate) {
+        // Linie zeichnet sich von links nach rechts (CSS .draw); gestrichelt über eine Maske
+        s += `<mask id="m${si}"><polyline class="draw" style="--d:${si * 0.35}s" pathLength="1" fill="none" stroke="#fff" stroke-width="8" points="${poly}"/></mask>`;
+        s += `<polyline mask="url(#m${si})" fill="none" stroke="${col}" stroke-width="4" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${poly}"/>`;
+        pts.forEach((p, i) => (s += `<circle class="pop" style="--d:${si * 0.35 + 0.15 + (i / pts.length) * 1.8}s" cx="${x(p[0])}" cy="${y(p[1])}" r="6" fill="${col}"/>`));
+      } else {
+        s += `<polyline fill="none" stroke="${col}" stroke-width="4" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${poly}"/>`;
+        for (const p of pts) s += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="6" fill="${col}"/>`;
+      }
       s += `<line x1="${W - R - 250}" x2="${W - R - 200}" y1="${Tp + 20 + si * 34}" y2="${Tp + 20 + si * 34}" stroke="${col}" stroke-width="4" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
       s += text(W - R - 188, Tp + 27 + si * 34, name, { size: 20 });
     });
+    // Frühe Phase, in der N1.7 signifikant besser ist (10 000 und 20 000 Schritte)
+    if (o.focus) {
+      s += `<rect class="pop" style="--d:0s" x="${x(7000)}" y="${Tp}" width="${x(23000) - x(7000)}" height="${H - B - Tp}" fill="${AMBER2}" fill-opacity="0.08" stroke="${AMBER2}" stroke-opacity="0.5" stroke-dasharray="6 6"/>`;
+      s += text(x(15000), Tp + 26, 'N1.7 früher besser', { anchor: 'middle', fill: AMBER2, size: 20, weight: 600 });
+    }
     // Bestwerte
     s += `<circle cx="${x(44000)}" cy="${y(0.00482)}" r="11" fill="none" stroke="${AMBER}" stroke-width="2.5"/>`;
     s += text(x(44000) - 4, y(0.00482) + 40, '0,00482', { anchor: 'end', fill: AMBER, size: 21, weight: 600 });

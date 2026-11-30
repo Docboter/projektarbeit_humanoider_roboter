@@ -1,6 +1,6 @@
 # PDF-Export der Präsentation
 
-> **TL;DR:** Wie aus der 3D-Präsentation ein PDF entsteht (eine Seite je Schritt, 23 Seiten) und wie
+> **TL;DR:** Wie aus der 3D-Präsentation ein PDF entsteht (eine Seite je Schritt, 46 Seiten mit Backup) und wie
 > die Lite-Standbilder erneuert werden. Bedienung und Aufbau der Präsentation stehen in
 > [README.md](README.md).
 

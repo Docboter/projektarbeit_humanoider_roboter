@@ -71,10 +71,12 @@
 
     // Overlay
     const render = () => {
-      slide.className = 'slide layout-' + (st.layout || 'default') + ' st-' + st.id;
+      slide.className = 'slide layout-' + (st.layout || 'default') + ' st-' + st.id + (stationChanged ? ' first' : '');
       slide.innerHTML = `<div class="kicker"><span class="num">${label(si)}</span>${st.kicker}</div>` + st.html(k);
       source.textContent = st.source ? 'Quelle: ' + st.source : '';
       bindInteractive();
+      drawEdges();
+      if (stationChanged) countUp();
       if (stationChanged) {
         slide.classList.add('enter');
         void slide.offsetWidth;
@@ -126,6 +128,46 @@
       if (!$(liteFront).getAttribute('src')) $(liteFront).classList.remove('on');
     };
     im.src = src;
+  }
+
+  // ---------- Zahlen hochzählen (nicht im Export) ----------
+  function countUp() {
+    if (CAPTURE || REDUCED) return;
+    slide.querySelectorAll('[data-count]').forEach((el) => {
+      const to = +el.dataset.count, t0 = performance.now(), dur = 1400;
+      const fmt = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / dur);
+        el.textContent = fmt(to * (1 - Math.pow(1 - u, 3)));
+        if (u < 1 && el.isConnected) requestAnimationFrame(step);
+      };
+      el.textContent = '0';
+      requestAnimationFrame(step);
+    });
+  }
+
+  // ---------- Kantenbild (Station Cosmos): Sobel-Filter auf ein eingebettetes Bild ----------
+  const edgeCache = {};
+  function drawEdges() {
+    slide.querySelectorAll('canvas[data-edges]').forEach((cv) => {
+      const key = cv.dataset.edges, W = cv.width, H = cv.height, g = cv.getContext('2d');
+      if (edgeCache[key]) return g.putImageData(edgeCache[key], 0, 0);
+      const im = new Image();
+      im.onload = () => {
+        g.drawImage(im, 0, 0, W, H);
+        const src = g.getImageData(0, 0, W, H), d = src.data, out = g.createImageData(W, H);
+        const L = (x, y) => { const i = (y * W + x) * 4; return 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; };
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const gx = L(x + 1, y - 1) + 2 * L(x + 1, y) + L(x + 1, y + 1) - L(x - 1, y - 1) - 2 * L(x - 1, y) - L(x - 1, y + 1);
+          const gy = L(x - 1, y + 1) + 2 * L(x, y + 1) + L(x + 1, y + 1) - L(x - 1, y - 1) - 2 * L(x, y - 1) - L(x + 1, y - 1);
+          const m = Math.min(255, Math.hypot(gx, gy) * 1.4), o = (y * W + x) * 4;
+          out.data[o] = m * 0.55; out.data[o + 1] = m * 0.9; out.data[o + 2] = m; out.data[o + 3] = 255;
+        }
+        edgeCache[key] = out;
+        g.putImageData(out, 0, 0);
+      };
+      im.src = (window.PRES_IMAGES || {})[key] || '';
+    });
   }
 
   // ---------- Interaktive Elemente (Vorher/Nachher-Regler) ----------

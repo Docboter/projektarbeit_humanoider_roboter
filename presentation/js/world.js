@@ -129,6 +129,8 @@
         : { color: 0xa9afb8, roughness: 0.42, metalness: 0.45 }
     );
     const dark = new T.MeshStandardMaterial({ color: sim ? 0x2a3038 : 0x1a1d22, roughness: 0.55, metalness: 0.2 });
+    const clip = sim ? [World.simClip] : null; // Scan-Effekt (Station 'sim')
+    body.clippingPlanes = dark.clippingPlanes = clip;
     const robot = PresRobot.createRobot({ body, dark });
     const holder = new T.Group();
     holder.rotation.y = -Math.PI / 2; // Roboter schaut nach +z (zur Kamera)
@@ -139,8 +141,8 @@
     robot.root.position.y -= robot.lowestPoint();
 
     // Tisch: Oberkante 0,87 m wie in scene_geometry.py; Mitte 0,557 m vor dem Becken.
-    const tableMat = new T.MeshStandardMaterial({ color: sim ? 0xf3f6f8 : 0xe6e2da, roughness: 0.8 });
-    const legMat = new T.MeshStandardMaterial({ color: 0x2b3039, roughness: 0.7 });
+    const tableMat = new T.MeshStandardMaterial({ color: sim ? 0xf3f6f8 : 0xe6e2da, roughness: 0.8, clippingPlanes: clip });
+    const legMat = new T.MeshStandardMaterial({ color: 0x2b3039, roughness: 0.7, clippingPlanes: clip });
     const table = new T.Group();
     const top = new T.Mesh(new T.BoxGeometry(1.2, 0.04, 0.8), tableMat);
     top.position.set(0, TABLE_TOP - 0.02, 0.557);
@@ -156,7 +158,7 @@
     const cubes = {};
     const cubeGeo = new T.BoxGeometry(CUBE, CUBE, CUBE);
     for (const k in CUBE_HOME) {
-      const m = new T.Mesh(cubeGeo, new T.MeshStandardMaterial({ color: CUBE_COLOR[k], roughness: 0.5 }));
+      const m = new T.Mesh(cubeGeo, new T.MeshStandardMaterial({ color: CUBE_COLOR[k], roughness: 0.5, clippingPlanes: clip }));
       m.position.fromArray(CUBE_HOME[k]);
       m.name = k;
       group.add(m);
@@ -429,6 +431,25 @@
         { a: 'wait', d: 1.2 },
       ],
     },
+    // Stationen 'messen' und 'lessons': die Hand fährt im Regelkreis an den Würfel und zurück.
+    probe: {
+      loop: true,
+      steps: [
+        { a: 'reset' },
+        { a: 'wait', d: 0.5 },
+        { a: 'reach', side: 'right', cube: 'red', off: [0, 0.08, 0], up, d: 1.2 },
+        { a: 'reach', side: 'right', cube: 'red', off: [0, 0.03, 0], up, d: 0.6 },
+        { a: 'grip', side: 'right', to: 0.35, d: 0.4 },
+        { a: 'grip', side: 'right', to: 0.08, d: 0.4 },
+        { a: 'rest', side: 'right', d: 0.9 },
+        { a: 'reach', side: 'left', cube: 'yellow', off: [0, 0.08, 0], up, d: 1.2 },
+        { a: 'reach', side: 'left', cube: 'yellow', off: [0, 0.03, 0], up, d: 0.6 },
+        { a: 'grip', side: 'left', to: 0.35, d: 0.4 },
+        { a: 'grip', side: 'left', to: 0.08, d: 0.4 },
+        { a: 'rest', side: 'left', d: 0.9 },
+        { a: 'wait', d: 0.6 },
+      ],
+    },
     idle: { loop: false, steps: [{ a: 'reset' }] },
   };
 
@@ -448,7 +469,9 @@
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.setClearColor(COL.bg, 1);
+    renderer.localClippingEnabled = true;
     World.renderer = renderer;
+    World.simClip = new T.Plane(new T.Vector3(0, -1, 0), 100);
 
     const scene = new T.Scene();
     scene.fog = new T.FogExp2(COL.bg, 0.075);
@@ -456,8 +479,10 @@
     const camera = new T.PerspectiveCamera(38, 16 / 9, 0.05, 80);
     World.camera = camera;
 
-    scene.add(new T.HemisphereLight(0xdfe8f2, 0x1a2230, 1.25));
+    const hemi = new T.HemisphereLight(0xdfe8f2, 0x1a2230, 1.25);
+    scene.add(hemi);
     const key = new T.DirectionalLight(0xffffff, 1.6);
+    World.lights = { hemi, key };
     key.position.set(1.5, 4, 4);
     scene.add(key);
     const rimA = new T.DirectionalLight(COL.amber, 1.4);
@@ -532,11 +557,11 @@
     World.sim.group.visible = false;
 
     buildMonitors();
-    buildPipeline();
-    buildBars();
-    buildColumns();
+    buildLoop();
+    buildCards();
     buildScreens();
     buildShiftMarkers();
+    buildScan();
 
     World.camPos = new T.Vector3(3, 2, 4);
     World.camTgt = new T.Vector3(0, 1, 0);
@@ -604,21 +629,32 @@
     setOpacity(g, 0);
   }
 
-  function buildPipeline() {
-    const pts = [
-      [-4.6, 1.2], [-3.0, 2.5], [-1.0, 3.0], [1.0, 2.95], [2.9, 2.35], [4.3, 1.1],
-    ].map(([x, z]) => new T.Vector3(x, 0.012, z));
-    const curve = new T.CatmullRomCurve3(pts);
-    const N = 240;
+  // ---------- Kreislauf (Stationen 'pipeline', 'messen', 'training') ----------
+  // Ein Ring um den echten Zwilling: Datensatz → … → Simulation. Das letzte Stück (zurück zum
+  // Anfang) ist der geschlossene Regelkreis; es schließt sich erst in Station 'messen'.
+  const LOOP = { c: [0, 0.4], R: 2.0, th0: 300 }; // Mitte (x, z), Radius, Startwinkel (Grad)
+  const LOOP_OPEN = 0.764; // Anteil des Rings bis zur Simulation
+  function loopPoint(t, y) {
+    const th = ((LOOP.th0 - t * 360) * Math.PI) / 180;
+    return new T.Vector3(LOOP.c[0] + Math.sin(th) * LOOP.R, y || 0.014, LOOP.c[1] + Math.cos(th) * LOOP.R);
+  }
+  function loopColor(t, out) {
+    const ca = new T.Color(COL.amber), cc = new T.Color(COL.cyan);
+    // Bernstein (echte Daten) → Cyan (Simulation) → zurück zu Bernstein: nahtloser Ring
+    const u = t <= LOOP_OPEN ? t / LOOP_OPEN : 1 - (t - LOOP_OPEN) / (1 - LOOP_OPEN);
+    return (out || new T.Color()).copy(ca).lerp(cc, u);
+  }
+
+  function buildLoop() {
+    const N = 360;
     const pos = [], colr = [], idx = [];
-    const ca = new T.Color(COL.amber), cc = new T.Color(COL.cyan), tmp = new T.Color();
+    const tmp = new T.Color();
     for (let i = 0; i <= N; i++) {
       const t = i / N;
-      const p = curve.getPointAt(t);
-      const tg = curve.getTangentAt(t);
-      const n = new T.Vector3(-tg.z, 0, tg.x).normalize().multiplyScalar(0.07);
+      const p = loopPoint(t);
+      const n = p.clone().sub(new T.Vector3(LOOP.c[0], p.y, LOOP.c[1])).normalize().multiplyScalar(0.06);
       pos.push(p.x + n.x, p.y, p.z + n.z, p.x - n.x, p.y, p.z - n.z);
-      tmp.copy(ca).lerp(cc, t);
+      loopColor(t, tmp);
       colr.push(tmp.r, tmp.g, tmp.b, tmp.r, tmp.g, tmp.b);
       if (i < N) {
         const k = i * 2;
@@ -633,149 +669,129 @@
       geo,
       new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, toneMapped: false })
     );
+    // Schwacher Schatten des ganzen Rings: zeigt, wohin der Weg führt
+    const ghost = new T.Mesh(
+      new T.RingGeometry(LOOP.R - 0.02, LOOP.R + 0.02, 128),
+      new T.MeshBasicMaterial({ color: 0x3a4a5c, transparent: true, depthWrite: false, side: T.DoubleSide })
+    );
+    ghost.rotation.x = -Math.PI / 2;
+    ghost.position.set(LOOP.c[0], 0.01, LOOP.c[1]);
+    ghost.userData.baseOpacity = 0.55;
     const g = new T.Group();
-    g.add(ribbon);
+    g.add(ghost, ribbon);
     const nodes = [
-      [0.04, ['Download', 'Hugging Face · LeRobot v3.0']],
-      [0.25, ['Konvertierung', 'v3.0 → v2.1']],
-      [0.48, ['Fine-Tuning im Docker', 'lokal · vast.ai · KISSKI (Apptainer)']],
-      [0.72, ['Checkpoint', 'Hugging Face']],
-      [0.96, ['Closed-Loop-Eval', 'Isaac Lab · IKR-Server']],
+      [0.0, ['Datensatz', '301 Demos · Hugging Face']],
+      [0.153, ['Konvertierung', 'LeRobot v3.0 → v2.1']],
+      [0.306, ['Fine-Tuning', 'Docker · KISSKI · 4× A100']],
+      [0.458, ['Checkpoint', 'Hugging Face']],
+      [0.611, ['Policy-Server', 'GR00T · ZMQ']],
+      [0.764, ['Simulation', 'Isaac Lab · IKR-Server']],
     ];
-    World.pipeNodes = [];
+    World.loopNodes = [];
     for (const [t, text] of nodes) {
-      const p = curve.getPointAt(t);
-      tmp.copy(ca).lerp(cc, t);
+      const col = loopColor(t);
       const n = new T.Group();
-      n.position.copy(p);
+      n.position.copy(loopPoint(t, 0));
       const post = new T.Mesh(
-        new T.CylinderGeometry(0.05, 0.05, 0.7, 12),
-        new T.MeshBasicMaterial({ color: tmp.clone(), toneMapped: false, transparent: true })
+        new T.CylinderGeometry(0.045, 0.045, 0.55, 12),
+        new T.MeshBasicMaterial({ color: col.clone(), toneMapped: false, transparent: true })
       );
-      post.position.y = 0.35;
+      post.position.y = 0.275;
       const ring = new T.Mesh(
-        new T.RingGeometry(0.16, 0.2, 32),
-        new T.MeshBasicMaterial({ color: tmp.clone(), toneMapped: false, transparent: true, side: T.DoubleSide })
+        new T.RingGeometry(0.15, 0.19, 32),
+        new T.MeshBasicMaterial({ color: col.clone(), toneMapped: false, transparent: true, side: T.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.014;
-      const lab = makeLabel(text, { color: '#' + tmp.getHexString(), size: 0.14 });
-      lab.position.y = 1.0;
+      ring.position.y = 0.016;
+      const lab = makeLabel(text, { color: '#' + col.getHexString(), size: 0.15, bg: 'rgba(10,13,18,0.72)' });
+      lab.position.y = 0.85;
       n.add(post, ring, lab);
       g.add(n);
-      World.pipeNodes.push({ group: n, t });
+      World.loopNodes.push({ group: n, t, ring });
     }
-    // Portal in die Simulation
-    const portal = new T.Mesh(
-      new T.TorusGeometry(0.62, 0.025, 8, 64),
-      new T.MeshBasicMaterial({ color: COL.cyan, toneMapped: false, transparent: true })
-    );
-    portal.position.set(4.75, 0.9, 0.4);
-    portal.rotation.y = -0.9;
-    g.add(portal);
-    World.scene.add(g);
-    World.pipeline = { group: g, ribbon, N, reveal: 0, portal };
-    setPipeReveal(0);
-    setOpacity(g, 0);
-  }
-
-  function setPipeReveal(r) {
-    const P = World.pipeline;
-    P.reveal = r;
-    P.ribbon.geometry.setDrawRange(0, Math.floor(P.N * r) * 6);
-    for (const n of World.pipeNodes) {
-      const on = r >= n.t - 0.01;
-      n.group.scale.setScalar(on ? 1 : 0.0001);
+    // Beschriftung der Lücke bzw. des geschlossenen Stücks
+    const gapLab = makeLabel(['Open Loop', 'nur mit der Aufnahme verglichen'], { color: '#ffd79a', size: 0.15, bg: 'rgba(10,13,18,0.72)' });
+    gapLab.position.copy(loopPoint(0.88, 0.5));
+    g.add(gapLab);
+    // Lichtpunkte, die im geschlossenen Ring umlaufen
+    const dotTex = radialTex('255,255,255', 1);
+    const dots = [];
+    for (let i = 0; i < 14; i++) {
+      const s = new T.Sprite(new T.SpriteMaterial({ map: dotTex, color: 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+      s.scale.setScalar(0.34);
+      s.userData.phase = i / 14;
+      g.add(s);
+      dots.push(s);
     }
-    P.portal.scale.setScalar(r > 0.97 ? 1 : 0.0001);
-  }
-
-  function bar(color, w) {
-    const m = new T.Mesh(
-      new T.BoxGeometry(w, 1, w),
-      new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.5, transparent: true })
-    );
-    m.geometry.translate(0, 0.5, 0);
-    return m;
-  }
-
-  // Station 'domain-gap': Hand-Fehler Sim-Bild / Echtbild (Läufe 65/66, Lauf 70)
-  const BAR_UNIT = 0.034;
-  function buildBars() {
-    const g = new T.Group();
-    const defs = [['N1.6', 13], ['N1.7', 36]];
-    World.bars = [];
-    defs.forEach(([name, f], i) => {
-      const x = i * 0.55;
-      const real = bar(COL.amber, 0.16);
-      real.position.set(x - 0.1, 0, 0);
-      const sim = bar(COL.cyan, 0.16);
-      sim.position.set(x + 0.1, 0, 0);
-      const lab = makeLabel('×' + f, { color: hex(COL.cyan), size: 0.12 });
-      const labR = makeLabel('1', { color: hex(COL.amber), size: 0.08 });
-      const base = makeLabel(name, { color: '#e8edf2', size: 0.09 });
-      base.position.set(x, -0.09, 0.15);
-      g.add(real, sim, lab, labR, base);
-      World.bars.push({ real, sim, lab, labR, x, f });
-    });
-    g.position.set(0.95, 0, 0.35);
-    World.sim.group.add(g);
-    World.barGroup = g;
-    setBarValues([0, 0], 0);
-    setOpacity(g, 0);
-  }
-
-  function setBarValues(fs, realOn) {
-    World.bars.forEach((b, i) => {
-      const f = Math.max(fs[i], 0.0001);
-      b.sim.scale.y = f * BAR_UNIT;
-      b.real.scale.y = Math.max(realOn, 0.0001) * BAR_UNIT;
-      b.lab.position.set(b.x + 0.1, f * BAR_UNIT + 0.09, 0);
-      b.labR.position.set(b.x - 0.1, realOn * BAR_UNIT + 0.07, 0);
-    });
-  }
-
-  // Station 'stufen': Stufen ohne vs. mit Co-Training (closed_loop.csv, Läufe 82 und 88+97)
-  function buildColumns() {
-    const g = new T.Group();
-    World.columns = [];
-    const stages = ['erreicht', 'berührt', 'angehoben', 'gestapelt'];
-    stages.forEach((s, i) => {
-      const x = (i - 1.5) * 0.62;
-      const a = bar(0x5f7186, 0.16);
-      a.position.set(x - 0.11, 0, 0);
-      const b = bar(COL.cyan, 0.16);
-      b.position.set(x + 0.11, 0, 0);
-      const la = makeLabel('', { color: '#c3ccd6', size: 0.068 });
-      const lb = makeLabel('', { color: hex(COL.cyan), size: 0.068 });
-      for (const l of [la, lb]) l.material.depthTest = false;
-      const base = makeLabel(s, { color: '#e8edf2', size: 0.08 });
-      base.position.set(x, 0.045, 0.24);
-      g.add(a, b, la, lb, base);
-      World.columns.push({ a, b, la, lb, x });
-    });
-    g.position.set(0, 0, 1.6);
     World.scene.add(g);
-    World.columnGroup = g;
-    setColumns(null, 0);
+    World.loop = { group: g, ribbon, ghost, N, reveal: 0, gapLab, dots, flow: 0, closed: 0 };
+    setLoopReveal(0);
     setOpacity(g, 0);
   }
 
-  function setColumns(data, u) {
-    World.columns.forEach((c, i) => {
-      const fa = data ? data.a[i] / data.na : 0;
-      const fb = data ? data.b[i] / data.nb : 0;
-      const H = 0.85;
-      c.a.scale.y = Math.max(fa * H * u, 0.004);
-      c.b.scale.y = Math.max(fb * H * u, 0.004);
-      if (data) {
-        c.la.setText(`${data.a[i]}/${data.na}`);
-        c.lb.setText(`${data.b[i]}/${data.nb}`);
-      }
-      // Niedrige Säulen: Beschriftungen versetzt, damit sie sich nicht überlappen
-      const low = Math.max(fa, fb) * H * u < 0.2;
-      c.la.position.set(c.x - 0.11, fa * H * u + 0.06, 0.09);
-      c.lb.position.set(c.x + 0.11, fb * H * u + (low ? 0.16 : 0.06), 0.09);
+  function setLoopReveal(r) {
+    const L = World.loop;
+    L.reveal = r;
+    L.ribbon.geometry.setDrawRange(0, Math.floor(L.N * Math.min(1, r)) * 6);
+    for (const n of World.loopNodes) n.group.scale.setScalar(r >= n.t - 0.005 ? 1 : 0.0001);
+  }
+
+  function updateLoop(dt, time) {
+    const L = World.loop;
+    if (!L || !L.group.visible) return;
+    const op = fades.get('loop') || 0;
+    // Lichtpunkte laufen über den sichtbaren Teil; im geschlossenen Ring rundherum
+    L.dots.forEach((d) => {
+      const span = Math.min(1, L.reveal);
+      const t = (d.userData.phase + time * (L.closed > 0.5 ? 0.09 : 0.05)) % 1;
+      const tt = t * span;
+      d.position.copy(loopPoint(tt, 0.06));
+      loopColor(tt, d.material.color);
+      const edge = L.closed > 0.5 ? 1 : Math.min(1, (span - tt) / 0.05);
+      d.material.opacity = op * L.flow * Math.max(0, edge);
+    });
+    // Knoten pulsieren leicht
+    World.loopNodes.forEach((n, i) => n.ring.scale.setScalar(1 + 0.12 * Math.sin(time * 2.4 + i)));
+  }
+
+  // ---------- Co-Training: Sim-Bilder fliegen von der Simulation zur echten Welt ----------
+  function buildCards() {
+    const img = new Image();
+    const tex = new T.Texture(img);
+    tex.colorSpace = T.SRGBColorSpace;
+    img.onload = () => (tex.needsUpdate = true);
+    img.src = window.PRES_IMAGES.sim70_left_high;
+    const g = new T.Group();
+    const cards = [];
+    for (let i = 0; i < 9; i++) {
+      const c = new T.Group();
+      const frame = new T.Mesh(new T.PlaneGeometry(0.25, 0.19), new T.MeshBasicMaterial({ color: COL.cyan, transparent: true, side: T.DoubleSide }));
+      const pic = new T.Mesh(new T.PlaneGeometry(0.23, 0.17), new T.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, side: T.DoubleSide }));
+      pic.position.z = 0.002;
+      c.add(frame, pic);
+      c.userData.phase = i / 9;
+      g.add(c);
+      cards.push(c);
+    }
+    World.scene.add(g);
+    World.cards = { group: g, cards };
+    setOpacity(g, 0);
+  }
+
+  function updateCards(time) {
+    const C = World.cards;
+    if (!C || !C.group.visible) return;
+    const op = fades.get('cards') || 0;
+    const a = World.sim.group.position.x, b = World.real.group.position.x;
+    C.cards.forEach((c) => {
+      const u = (c.userData.phase + time * 0.12) % 1;
+      // Bogen von der Sim-Seite (Kopfhöhe) über die Naht zur echten Seite
+      c.position.set(a + (b - a) * u, 1.45 + Math.sin(u * Math.PI) * 0.55, 0.35 + Math.sin(u * Math.PI * 2) * 0.12);
+      c.rotation.set(0, -0.3 + u * 0.6, Math.sin(u * 6.28) * 0.12);
+      const s = 0.7 + Math.sin(u * Math.PI) * 0.5;
+      c.scale.setScalar(s);
+      const f = Math.min(1, u / 0.12, (1 - u) / 0.12);
+      c.children.forEach((m) => (m.material.opacity = op * f));
     });
   }
 
@@ -861,6 +877,36 @@
     setOpacity(g, 0);
   }
 
+  // Station 'sim': der Sim-Zwilling wird von unten nach oben „gescannt“ (Schnittebene + Lichtring)
+  function buildScan() {
+    const ring = new T.Mesh(
+      new T.TorusGeometry(0.95, 0.012, 8, 96),
+      new T.MeshBasicMaterial({ color: COL.cyan, transparent: true, toneMapped: false, depthWrite: false, blending: T.AdditiveBlending })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, 0, 0.35);
+    const disc = new T.Mesh(
+      new T.CircleGeometry(0.95, 64),
+      new T.MeshBasicMaterial({ map: radialTex('34,211,238', 0.5), transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(0, 0, 0.35);
+    const g = new T.Group();
+    g.add(ring, disc);
+    g.visible = false;
+    World.sim.group.add(g);
+    World.scanFx = g;
+  }
+
+  function setScan(h) {
+    World.simClip.constant = h;
+    const on = h > -0.05 && h < 2.0;
+    World.scanFx.visible = on;
+    World.scanFx.position.y = Math.max(0, h);
+    const o = on ? Math.min(1, (2.0 - h) / 0.3, (h + 0.05) / 0.2) : 0;
+    World.scanFx.children.forEach((m) => (m.material.opacity = o));
+  }
+
   // ---------- Zustände ----------
   const fades = new Map(); // key -> aktuelle Deckkraft
   function fadeTo(key, obj, to, dur, setter) {
@@ -872,15 +918,9 @@
     });
   }
 
-  const COLUMN_DATA = {
-    a: [16, 17, 0, 0], na: 20, // Lauf 82: N1.6 vision-v2 @44000, ohne Co-Training
-    b: [58, 60, 2, 0], nb: 60, // Läufe 88+97: N1.6 cube4 @44000, mit Co-Training
-  };
-  World.COLUMN_DATA = COLUMN_DATA;
-
   /**
-   * Zustand einer Station anwenden. s: { sep, show: [..], anim: {real, sim}, bars, cosmos,
-   * tableWood, cam: {pos, target}, orbit }. instant: ohne Übergang (Sprung, reduzierte Bewegung).
+   * Zustand einer Station anwenden. s: { sep, show: [..], anim: {real, sim}, loop, loopDim,
+   * loopGap, loopFlow, scan, warm, cosmos, tableWood, cam: {pos, target}, orbit }. instant: ohne Übergang (Sprung, reduzierte Bewegung).
    */
   World.apply = function (s, instant) {
     const D = instant ? 0 : 1.6;
@@ -922,35 +962,37 @@
       World.real.tableMat.color.copy(white).lerp(wood, v);
     });
 
-    // Pipeline
-    const pipe = s.pipe === undefined ? -1 : s.pipe; // -1 aus, 0..1 sichtbar bis, 'dim'
-    const nodesOn = pipe !== -1 && !s.pipeDim;
-    World.pipeNodes.forEach((n) => (n.group.visible = nodesOn));
-    World.pipeline.portal.visible = nodesOn;
-    const ribbonMax = s.pipeDim ? 0.3 : 1;
-    fadeTo('pipe', World.pipeline.group, pipe === -1 ? 0 : ribbonMax, D, (v) => {
-      World.pipeline.group.visible = v > 0.001;
-      World.pipeline.ribbon.material.opacity = v;
-      World.pipeNodes.forEach((n) => n.group.traverse((o) => o.material && (o.material.opacity = Math.min(1, v))));
-      World.pipeline.portal.material.opacity = Math.min(1, v);
+    // Kreislauf: s.loop = Anteil des Rings (0..1), s.loopDim = nur angedeutet, s.loopFlow = Lichtpunkte
+    const loop = s.loop === undefined ? -1 : s.loop;
+    const loopOp = loop === -1 ? 0 : s.loopDim ? 0.35 : 1;
+    fadeTo('loop', World.loop.group, loopOp, D, (v) => {
+      setOpacity(World.loop.group, v);
+      World.loop.dots.forEach((d) => (d.visible = v > 0.001));
+      World.loop.gapLab.material.opacity = (fades.get('gapLab') || 0) * v;
     });
-    if (pipe >= 0) {
-      tween('pipeReveal', World.pipeline.reveal, pipe, instant ? 0 : 2.0, setPipeReveal, easeOut);
-    }
+    if (loop >= 0) tween('loopReveal', World.loop.reveal, loop, instant ? 0 : 2.0, setLoopReveal, easeOut);
+    const closed = loop >= 0.999 ? 1 : 0;
+    World.loop.closed = closed;
+    World.loop.gapLab.setText(closed ? ['Closed Loop', 'die Policy sieht die Folgen ihrer Aktionen'] : ['Open Loop', 'nur mit der Aufnahme verglichen']);
+    World.loop.gapLab.position.copy(loopPoint(0.88, 0.5));
+    fadeTo('gapLab', null, loop >= LOOP_OPEN - 0.01 && s.loopGap ? 1 : 0, D, (v) => (World.loop.gapLab.material.opacity = v * (fades.get('loop') || 0)));
+    tween('loopFlow', World.loop.flow, s.loopFlow ? 1 : 0, instant ? 0 : 1.2, (v) => (World.loop.flow = v));
 
-    // Balken (Domain-Gap)
-    const bars = s.bars || null;
-    fadeTo('bars', World.barGroup, bars ? 1 : 0, D);
-    const cur = World.bars.map((b) => b.sim.scale.y / BAR_UNIT);
-    const target = bars || [0, 0];
-    World.bars.forEach((b, i) => b.lab.setText('×' + (bars ? bars[i] : b.f)));
-    tween('barsGrow', 0, 1, instant ? 0 : 1.8, (u) => {
-      setBarValues(cur.map((c, i) => c + (target[i] - c) * u), bars ? 1 : 0);
-    }, easeOut);
+    // Co-Training: fliegende Sim-Bilder
+    fadeTo('cards', World.cards.group, show.has('cards') ? 1 : 0, D);
 
-    // Säulen
-    fadeTo('columns', World.columnGroup, show.has('columns') ? 1 : 0, D);
-    if (show.has('columns')) tween('colGrow', 0, 1, instant ? 0 : 1.8, (u) => setColumns(COLUMN_DATA, u), easeOut);
+    // Scan des Sim-Zwillings
+    if (s.scan && !instant) tween('scan', -0.1, 2.1, 2.6, setScan, (u) => u);
+    else setScan(100);
+
+    // Warmes Licht (Cosmos-Variante)
+    const warm = s.warm ? 1 : 0;
+    const cold = new T.Color(0xdfe8f2), hot = new T.Color(0xffc58a);
+    tween('warm', World.lights.warm || 0, warm, instant ? 0 : 1.6, (v) => {
+      World.lights.warm = v;
+      World.lights.hemi.color.copy(cold).lerp(hot, v);
+      World.lights.key.color.setRGB(1, 1 - 0.18 * v, 1 - 0.38 * v);
+    });
 
     // Animationen
     const anim = s.anim || {};
@@ -982,12 +1024,29 @@
     return tweens.size === 0;
   };
 
+  // Roboter ohne Animation stehen nicht starr: leichtes Atmen, Rumpf und Arme schwingen minimal.
+  function idleSway(rig, t, ph) {
+    if (rig.anim.scriptName !== 'idle' || !World.restPose) return;
+    const R = World.restPose, r = rig.robot;
+    r.set('waist_yaw_joint', (R.waist_yaw_joint || 0) + 0.06 * Math.sin(t * 0.45 + ph));
+    for (const [sd, sg] of [['left', 1], ['right', -1]]) {
+      r.set(sd + '_shoulder_pitch_joint', R[sd + '_shoulder_pitch_joint'] + 0.035 * Math.sin(t * 0.9 + ph + (sg > 0 ? 0 : 1.1)));
+      r.set(sd + '_elbow_joint', R[sd + '_elbow_joint'] + 0.04 * Math.sin(t * 0.7 + ph + (sg > 0 ? 0.6 : 2.0)));
+    }
+  }
+
   let time = 0;
   World.update = function (dt, skipRender) {
     time += dt;
     updateTweens(dt);
     World.real.anim.update(dt);
     if (World.sim.group.visible) World.sim.anim.update(dt);
+    if (!World.opts.still) {
+      idleSway(World.real, time, 0);
+      if (World.sim.group.visible) idleSway(World.sim, time, 1.7);
+    }
+    updateLoop(dt, World.opts.still ? 0 : time);
+    updateCards(World.opts.still ? 0.35 : time);
     const cam = World.camera;
     if (World.orbit && !World.opts.still) {
       const o = World.orbit;
