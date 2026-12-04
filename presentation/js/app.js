@@ -76,6 +76,8 @@
       source.textContent = st.source ? 'Quelle: ' + st.source : '';
       bindInteractive();
       drawEdges();
+      drawBlobs();
+      playVideos();
       if (stationChanged) countUp();
       if (stationChanged) {
         slide.classList.add('enter');
@@ -167,6 +169,100 @@
         g.putImageData(out, 0, 0);
       };
       im.src = (window.PRES_IMAGES || {})[key] || '';
+    });
+  }
+
+  // ---------- Würfellage (Station 'wuerfel-verfahren'): Farbsegmentierung auf ein eingebettetes Bild ----------
+  // Schwellen wie extract_block_layout.py (HSV, Mindestfläche 120 px, größte 4-zusammenhängende Fläche)
+  const BLOB_RULES = [
+    { name: 'rot', rgb: [248, 70, 70], dx: 34, dy: -40, hit: (h, s, v) => (h < 15 || h > 345) && s >= 0.4 && v >= 0.18 },
+    { name: 'grün', rgb: [70, 230, 130], dx: -150, dy: -48, hit: (h, s, v) => h >= 75 && h <= 175 && s >= 0.28 && v >= 0.15 },
+    { name: 'gelb', rgb: [255, 215, 60], dx: -150, dy: 72, hit: (h, s, v) => h >= 35 && h <= 70 && s >= 0.35 && v >= 0.28 },
+  ];
+  const blobCache = {};
+  function drawBlobs() {
+    slide.querySelectorAll('canvas[data-blobs]').forEach((cv) => {
+      const key = cv.dataset.blobs, W = cv.width, H = cv.height, g = cv.getContext('2d');
+      const paint = (res) => {
+        g.putImageData(res.img, 0, 0);
+        g.lineWidth = 3;
+        g.font = '600 22px Inter, sans-serif';
+        for (const b of res.blobs) {
+          const c = `rgb(${b.rgb.join(',')})`;
+          g.strokeStyle = c;
+          g.beginPath(); g.arc(b.x, b.y, 26, 0, 2 * Math.PI); g.stroke();
+          g.beginPath(); g.moveTo(b.x - 38, b.y); g.lineTo(b.x + 38, b.y); g.moveTo(b.x, b.y - 38); g.lineTo(b.x, b.y + 38); g.stroke();
+          const t = `${b.name} (${Math.round(b.x)}, ${Math.round(b.y)})`;
+          g.fillStyle = 'rgba(0,0,0,0.75)';
+          g.fillRect(b.x + b.dx - 8, b.y + b.dy - 22, g.measureText(t).width + 16, 30);
+          g.fillStyle = c;
+          g.fillText(t, b.x + b.dx, b.y + b.dy);
+        }
+      };
+      if (blobCache[key]) return paint(blobCache[key]);
+      const im = new Image();
+      im.onload = () => {
+        g.drawImage(im, 0, 0, W, H);
+        const src = g.getImageData(0, 0, W, H), d = src.data, n = W * H;
+        const cls = new Int8Array(n).fill(-1);
+        for (let p = 0; p < n; p++) {
+          const r = d[p * 4] / 255, gg = d[p * 4 + 1] / 255, b = d[p * 4 + 2] / 255;
+          const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), c = mx - mn;
+          if (c <= 1e-6) continue;
+          let h = mx === r ? 60 * (((gg - b) / c) % 6) : mx === gg ? 60 * ((b - r) / c + 2) : 60 * ((r - gg) / c + 4);
+          if (h < 0) h += 360;
+          const s = c / mx;
+          for (let i = 0; i < BLOB_RULES.length; i++) if (BLOB_RULES[i].hit(h, s, mx)) { cls[p] = i; break; }
+        }
+        // größte zusammenhängende Fläche je Farbe
+        const seen = new Uint8Array(n), best = BLOB_RULES.map(() => ({ size: 0, px: null }));
+        const stack = new Int32Array(n);
+        for (let p0 = 0; p0 < n; p0++) {
+          if (cls[p0] < 0 || seen[p0]) continue;
+          const li = cls[p0], px = [];
+          let sp = 0;
+          stack[sp++] = p0; seen[p0] = 1;
+          while (sp) {
+            const p = stack[--sp], x = p % W, y = (p / W) | 0;
+            px.push(p);
+            if (x > 0 && !seen[p - 1] && cls[p - 1] === li) { seen[p - 1] = 1; stack[sp++] = p - 1; }
+            if (x < W - 1 && !seen[p + 1] && cls[p + 1] === li) { seen[p + 1] = 1; stack[sp++] = p + 1; }
+            if (y > 0 && !seen[p - W] && cls[p - W] === li) { seen[p - W] = 1; stack[sp++] = p - W; }
+            if (y < H - 1 && !seen[p + W] && cls[p + W] === li) { seen[p + W] = 1; stack[sp++] = p + W; }
+          }
+          if (px.length > best[li].size) best[li] = { size: px.length, px };
+        }
+        // Bild abdunkeln, gefundene Flächen in ihrer Farbe hervorheben
+        const out = g.createImageData(W, H);
+        for (let p = 0; p < n; p++) {
+          const l = 0.3 * d[p * 4] + 0.59 * d[p * 4 + 1] + 0.11 * d[p * 4 + 2];
+          out.data[p * 4] = out.data[p * 4 + 1] = out.data[p * 4 + 2] = l * 0.42;
+          out.data[p * 4 + 3] = 255;
+        }
+        const blobs = [];
+        best.forEach((bb, i) => {
+          if (bb.size < 120) return;
+          let sx = 0, sy = 0;
+          for (const p of bb.px) {
+            sx += p % W; sy += (p / W) | 0;
+            out.data[p * 4] = BLOB_RULES[i].rgb[0]; out.data[p * 4 + 1] = BLOB_RULES[i].rgb[1]; out.data[p * 4 + 2] = BLOB_RULES[i].rgb[2];
+          }
+          blobs.push({ name: BLOB_RULES[i].name, rgb: BLOB_RULES[i].rgb, dx: BLOB_RULES[i].dx, dy: BLOB_RULES[i].dy, x: sx / bb.size, y: sy / bb.size });
+        });
+        blobCache[key] = { img: out, blobs };
+        paint(blobCache[key]);
+      };
+      im.src = (window.PRES_IMAGES || {})[key] || '';
+    });
+  }
+
+  // ---------- Videos (Station 'videos'): gemeinsam von vorn starten, im Export Standbild (poster) ----------
+  function playVideos() {
+    if (CAPTURE) return;
+    slide.querySelectorAll('video[data-sync]').forEach((v) => {
+      v.currentTime = 0;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
     });
   }
 

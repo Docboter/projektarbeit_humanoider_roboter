@@ -433,3 +433,49 @@ body:has(.st-cosmos) #scrim { background: linear-gradient(90deg, rgba(10,13,18,0
 .cflow .arr.on small { opacity: 1; }
 .st-cosmos .tag { top: 820px; }
 .st-training .panel { background: rgba(9,12,17,0.95); }
+
+/* ---------- Überarbeitung 2026-12-03: Rechenumgebungen, zwei Images, Würfellage, Videos ---------- */
+/* Tabellenfolie im Hauptteil (gleiche Optik wie die Backup-Folien) */
+body:has(.layout-table) #scrim { background: rgba(10,13,18,0.86); }
+.layout-table h2 { width: 1600px; }
+
+/* Kreislauf: Training- und Simulations-Image */
+.imgs2 { position: absolute; left: 110px; top: 320px; width: 820px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-shadow: none; }
+.imgs2 div { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--amber); border-radius: 12px; padding: 14px 20px 16px; transition: opacity .5s; }
+.imgs2 div.sim { border-top-color: var(--cyan); }
+.imgs2 div.off { opacity: 0.25; }
+.imgs2 i { display: block; font-style: normal; font-size: 17px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--amber); }
+.imgs2 .sim i { color: var(--cyan); }
+.imgs2 b { display: block; font-size: 24px; margin: 4px 0 6px; }
+.imgs2 span { font-size: 19px; line-height: 1.4; color: var(--ink2); }
+
+/* Würfellage */
+body:has(.st-wuerfel-daten) #scrim, body:has(.st-wuerfel-verfahren) #scrim { background: linear-gradient(90deg, rgba(10,13,18,0.94) 0, rgba(10,13,18,0.82) 38%, rgba(10,13,18,0) 58%); }
+.next.needs { top: 520px; width: 820px; text-shadow: none; }
+.next.needs li { font-size: 22px; padding: 10px 0 10px 64px; }
+.next.needs li b { font-size: 27px; }
+.slide .note.needsnote { top: 850px; width: 820px; font-size: 23px; line-height: 1.4; }
+.steps.recon { top: 320px; width: 800px; }
+.steps.recon li { font-size: 22px; padding: 10px 0 10px 64px; }
+.steps.recon li b { font-size: 27px; }
+.slide .note.reconnote { top: 780px; width: 800px; font-size: 24px; line-height: 1.4; }
+.panel.blobs { right: 96px; top: 190px; width: 820px; }
+.panel.blobs canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; }
+
+/* Ursache 1: ohne Lede rückt die Heatmap nach oben */
+.st-registrierung .panel.heat { top: 330px; }
+
+/* Closed-Loop-Videos */
+.vids { position: absolute; left: 110px; top: 270px; width: 1700px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; text-shadow: none; }
+.vids figure { margin: 0; }
+.vids video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+.vids figcaption { margin-top: 12px; display: flex; align-items: baseline; gap: 16px; }
+.vids figcaption b { font-size: 25px; }
+.vids figcaption b.real { color: var(--amber2); } .vids figcaption b.sim { color: var(--cyan); }
+.vids figcaption span { font-size: 20px; color: var(--ink2); }
+.bnote.vidnote { top: 960px; }
+.nw { white-space: nowrap; }
+/* Lessons: Punkt 2 ist länger geworden */
+.st-lessons .lesson-main { width: 900px; padding: 18px 26px; }
+.st-lessons .lessons { top: 530px; width: 900px; }
+.st-lessons .lessons li { padding: 7px 0 7px 64px; font-size: 21px; }

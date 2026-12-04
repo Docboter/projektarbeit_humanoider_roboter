@@ -682,10 +682,10 @@
     const nodes = [
       [0.0, ['Datensatz', '301 Demos · Hugging Face']],
       [0.153, ['Konvertierung', 'LeRobot v3.0 → v2.1']],
-      [0.306, ['Fine-Tuning', 'Docker · KISSKI · 4× A100']],
+      [0.306, ['Fine-Tuning', 'Training-Image · KISSKI · 4× A100']],
       [0.458, ['Checkpoint', 'Hugging Face']],
       [0.611, ['Policy-Server', 'GR00T · ZMQ']],
-      [0.764, ['Simulation', 'Isaac Lab · IKR-Server']],
+      [0.764, ['Simulation', 'Sim-Image · Isaac Lab · IKR-Server']],
     ];
     World.loopNodes = [];
     for (const [t, text] of nodes) {
