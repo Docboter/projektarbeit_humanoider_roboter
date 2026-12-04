@@ -4,22 +4,22 @@
 > starten, Tasten, Übersicht und Backup-Folien, Sprechermodus, Lite-Modus, Assets neu bauen. Wie man ein PDF erzeugt, steht in
 > [export.md](export.md); woher jede Zahl auf den Folien stammt, in [zahlen.md](zahlen.md).
 
-27 Stationen (40 Schritte, Zeitplan ~27 min) in einer durchgehenden 3D-Szene: der Unitree G1 mit
+31 Stationen (46 Schritte, Zeitplan ~29 min) in einer durchgehenden 3D-Szene: der Unitree G1 mit
 DEX3-Händen am Tisch, umgeben vom Kreislauf Datensatz → Training → Simulation, der sich im Closed
-Loop schließt. Ab Station 12 teilt sich der G1 in einen Real- (Bernstein) und einen Sim-Zwilling
+Loop schließt. Ab Station 13 teilt sich der G1 in einen Real- (Bernstein) und einen Sim-Zwilling
 (Cyan). Folientext steht als HTML-Ebene über der Szene, Details in den Sprechernotizen.
 Dahinter liegen 6 Backup-Folien für die Fragerunde (B1–B6, siehe unten).
 
 | Teil | Stationen |
 |---|---|
-| Wie wir gearbeitet haben | 1 Titel · 2 Aufgabe · 3 Fahrplan · 4 Plan · 5 Hardware · 6 Team · 7 Werkzeuge |
-| Training | 8 Bausteine · 9 Kreislauf · 10 Open/Closed Loop · 11 Training |
-| Simulation und Diagnose | 12 Spaltung · 13 Null Griffe · 14 Eingrenzen · 15 Würfellage · 16 Domain-Gap |
-| Gegenmaßnahme | 17 Co-Training · 18 Erste Griffe · 19 Stufen · 20 Cosmos |
-| Rückblick | 21 Grenzen · 22 Verlauf · 23 Fehler ohne Fehlermeldung · 24 Lessons Learned · 25 Fazit · 26 Quellen · 27 Abschluss |
+| Projektorganisation | 1 Titel · 2 Aufgabe · 3 Gliederung · 4 Plan · 5 Hardware · 6 Rechenumgebungen · 7 Team · 8 Werkzeuge |
+| Training | 9 Bausteine · 10 Pipeline (zwei Images) · 11 Open/Closed Loop · 12 Training |
+| Simulation und Diagnose | 13 Spaltung · 14 Würfellage: Problem · 15 Würfellage: Rekonstruktion · 16 Null Griffe · 17 Eingrenzen · 18 Würfelversatz · 19 Domain-Gap |
+| Gegenmaßnahme | 20 Co-Training · 21 Erste Griffe · 22 Stufen · 23 Closed-Loop-Videos · 24 Cosmos |
+| Rückblick | 25 Grenzen · 26 Verlauf · 27 Stille Fehler · 28 Lessons Learned · 29 Fazit · 30 Quellen · 31 Abschluss |
 | Backup | B1 Regelkreis · B2 Bewertungsstufen · B3 Vorregistriertes Gate · B4 Modelle · B5 Rechenumgebungen · B6 Arbeitsteilung |
 
-Bei Zeitnot lassen sich 20 (Cosmos), 22 (Verlauf) und 23 (Fehler) überspringen (Zahl + Enter),
+Bei Zeitnot lassen sich 24 (Cosmos), 26 (Verlauf) und 27 (Fehler) überspringen (Zahl + Enter),
 zusammen knapp 3 min.
 
 ## Starten
@@ -49,13 +49,13 @@ Getestet mit Chromium 1.63 (Playwright) bei 1920×1080 und 1280×720. Auf einer 
 | P | Sprecheransicht im zweiten Fenster |
 | H | Tastenhilfe |
 
-Der Vorher/Nachher-Regler in Station 12 lässt sich mit der Maus ziehen, ohne weiterzuschalten.
+Der Vorher/Nachher-Regler in Station 13 lässt sich mit der Maus ziehen, ohne weiterzuschalten.
 
 ## URL-Schalter
 
 | Schalter | Wirkung |
 |---|---|
-| `#12`, `#12.1` | Station 12, Schritt 2 (die URL folgt beim Blättern); Backup-Folien `#28`–`#33` |
+| `#12`, `#12.1` | Station 12, Schritt 2 (die URL folgt beim Blättern); Backup-Folien `#32`–`#37` |
 | `?lite=1` | statt 3D die vorgerenderten Standbilder aus `assets/lite/` (für schwache Rechner) |
 | `?fps=1` | Bildrate oben rechts |
 | `?still=1` | ohne Kamerafahrten (wie `prefers-reduced-motion`) |
@@ -68,7 +68,7 @@ kurze Überblendungen.
 
 Stationen mit `backup: true` in `js/stations.js` stehen hinter den Quellen. Sie tragen die
 Seitenzahl „Backup B1“ …, zählen nicht im Fortschrittsbalken und nicht im Zeitplan der
-Sprecheransicht. Erreichbar über die Übersicht (Taste O), Ende-Taste zweimal oder `#28`–`#33`.
+Sprecheransicht. Erreichbar über die Übersicht (Taste O), Ende-Taste zweimal oder `#32`–`#37`.
 
 ## Sprecheransicht
 
@@ -88,6 +88,7 @@ Weiterschalten, „Uhr neu“ setzt sie zurück. Pop-up-Blocker für die Datei g
 | `js/charts.js` | SVG-Diagramme aus den eingebetteten CSVs, Schema Open/Closed Loop |
 | `js/app.js`, `js/speaker.js` | Navigation, Tasten, Übersicht, Backup-Zählung, Lite, Export-Hooks; Sprecherfenster |
 | `assets/robot.js`, `images.js`, `data.js` | eingebettetes Robotermodell, Bilder, Messdaten (generiert) |
+| `assets/video/` | Closed-Loop-Videos für Station 23 (WebM/VP9, zugeschnitten, vierfach beschleunigt) mit Standbild; Quelle und Befehl siehe unten |
 | `assets/lite/` | Standbilder je Schritt (generiert, für `?lite=1` und die Sprechervorschau) |
 | `vendor/` | three.js r159 (MIT), Schrift Inter (SIL OFL 1.1) mit Lizenzen |
 | `tools/` | Generatoren und Export (siehe unten) |
@@ -111,3 +112,23 @@ node presentation/tools/export_pdf.mjs --lite   # PDF + assets/lite/ neu erzeuge
 Nach Änderungen an Text oder Kameras `export_pdf.mjs --lite` erneut laufen lassen, damit Lite-Modus
 und Sprechervorschau stimmen. Das Robotermodell stammt aus dem Submodul `data/unitree_ros`
 (`g1_29dof_with_hand.urdf`, BSD-3-Clause), vereinfacht auf ~55 000 Dreiecke.
+
+## Closed-Loop-Videos
+
+Station 23 spielt zwei Aufzeichnungen aus Isaac Lab ab (Episode 1 = Testlage 240): Lauf 95
+(N1.6, Co-Training 5 cm, @40 000) und Lauf 89 (N1.7, Modell A, @44 000). Die Rohvideos
+(`presentation/run-videos/*/episode_0001.mp4`, 640×480, 120 s) sind wie alle `*.mp4` nicht
+eingecheckt. Eingecheckt sind die daraus erzeugten WebM-Dateien (VP9 läuft auch in Chromium ohne
+H.264-Codec, etwa im Export):
+
+```bash
+cd presentation
+ffmpeg -i run-videos/cl_cotrain_v3_cube5_40000_scene70_dy3/episode_0001.mp4 -an \
+  -vf "crop=288:216:200:90,scale=768:576:flags=lanczos,setpts=PTS/4" -r 30 \
+  -c:v libvpx-vp9 -b:v 0 -crf 36 -row-mt 1 assets/video/cl_n16_lauf95_ep1.webm
+ffmpeg -ss 12.5 -i assets/video/cl_n16_lauf95_ep1.webm -frames:v 1 -q:v 4 assets/video/cl_n16_lauf95_ep1.jpg
+# analog: cl_cotrain_v3_cube5_n17_scene70_dy3 -> cl_n17_lauf89_ep1
+```
+
+Im Export (`?capture=1`) zeigen die Videos ihr Standbild (`poster`), sonst starten beide beim
+Betreten der Station gemeinsam von vorn und laufen in Schleife.
